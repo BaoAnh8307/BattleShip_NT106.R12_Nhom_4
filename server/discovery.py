@@ -15,13 +15,10 @@ QUERY = re.compile(rb"BATTLESHIP_DISCOVER/1 ([0-9a-f]{32})")
 def advertise(address):
     host, tcp_port = address
     stop = Event()
-    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as listener, socket.socket(
-        socket.AF_INET, socket.SOCK_DGRAM
-    ) as sender:
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as listener:
         try:
             listener.bind(("", PORT))
             listener.settimeout(0.25)
-            sender.bind((host, 0))
         except OSError as exc:
             logging.warning("UDP discovery unavailable on port %d: %s", PORT, exc)
             yield
@@ -37,7 +34,8 @@ def advertise(address):
                     query = QUERY.fullmatch(packet)
                     if query and (not IPv4Address(host).is_loopback or IPv4Address(peer[0]).is_loopback):
                         response = b" ".join((b"BATTLESHIP_SERVER/1", query[1], str(tcp_port).encode(), instance, name))
-                        sender.sendto(response, peer)
+                        # Trả lời từ cổng 5001 để firewall ghép đúng yêu cầu/phản hồi UDP.
+                        listener.sendto(response, peer)
                 except socket.timeout:
                     continue
                 except OSError as exc:
