@@ -28,6 +28,7 @@ class ClientSession:
     user_id: int | None = None
     username: str | None = None
     match_id: str | None = None  # ID nội bộ, KHÔNG phải Matches.match_id trong SQL.
+    kicked_from_room: bool = False
     room_code: str | None = None
     peer_session_id: str | None = None
     send_lock: Lock = field(default_factory=Lock, repr=False)
@@ -167,11 +168,21 @@ class SessionManager:
                 room.guest = client
             else:
                 room = self._rooms.get(client.room_code)
+                if not room and client.kicked_from_room:
+                    raise ProtocolError("ROOM_KICKED", "Bạn đã được chủ phòng mời ra khỏi phòng.")
                 if not room:
                     raise ProtocolError("ROOM_CLOSED", "Phòng đã đóng.")
                 if kind == "LEAVE_ROOM":
                     self._leave_room(client)
                     return [(client, event("ACK", ref=seq))]
+                if kind == "KICK_GUEST":
+                    if client is not room.host:
+                        raise ProtocolError("ROOM_ROLE", "Chỉ chủ phòng được mời khách ra.")
+                    guest = room.guest
+                    if guest is None or guest.username != data.get("guest"):
+                        raise ProtocolError("GUEST_CHANGED", "Khách này đã rời phòng.")
+                    self._leave_room(guest)
+                    guest.kicked_from_room = True
                 if kind == "START_ROOM":
                     if client is not room.host or not room.guest or not room.ready:
                         raise ProtocolError("ROOM_NOT_READY", "Chỉ chủ phòng được bắt đầu khi khách sẵn sàng.")
@@ -189,6 +200,7 @@ class SessionManager:
                         room.ready = value
                     else:
                         raise ProtocolError("ROOM_ROLE", "Thao tác không dành cho vai trò của bạn.")
+            client.kicked_from_room = False
             client.room_code = room.code
             client.state = "IN_ROOM"
             return [(client, event("ROOM", room.snapshot(), seq))]

@@ -9,6 +9,7 @@ from .session_manager import ClientSession, Notification, SessionManager
 ROOM_STATES = {
     "LIST_ROOMS": ("AUTHED",), "CREATE_ROOM": ("AUTHED",), "JOIN_ROOM": ("AUTHED",),
     "GET_ROOM": ("IN_ROOM", "AUTHED"), "LEAVE_ROOM": ("IN_ROOM", "AUTHED"),
+    "KICK_GUEST": ("IN_ROOM",),
     "ROOM_READY": ("IN_ROOM",), "LOCK_ROOM": ("IN_ROOM",), "START_ROOM": ("IN_ROOM",),
 }
 
