@@ -119,12 +119,12 @@ public class FormLogin : Form
     private async Task ConnectEndpointAsync(IPEndPoint endpoint)
     {
         AppSession.SelectServer(endpoint.Address.ToString(), endpoint.Port);
-        Theme.ShowProgress(_status, $"Đang kết nối tới {endpoint}…");
+        Theme.ShowProgress(_status, $"Đang kết nối tới server…");
         await AppSession.EnsureConnectedAsync(cancellationToken: _lifetime.Token);
         if (_lifetime.IsCancellationRequested) return;
         _needsServer = false;
         SetPicker(false);
-        Theme.ShowInfo(_status, $"Đã kết nối tới {endpoint}");
+        Theme.ShowInfo(_status, $"Đã kết nối tới server");
     }
 
     private void ShowConnectError(Exception ex)
