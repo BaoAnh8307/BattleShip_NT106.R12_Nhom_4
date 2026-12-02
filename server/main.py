@@ -7,6 +7,7 @@ import socketserver
 from threading import BoundedSemaphore
 
 from logic import LogicError
+from .discovery import advertise
 from .config import Config
 from .dispatcher import dispatch
 from .protocol import ProtocolError, decode_message, encode_message, error
@@ -120,7 +121,7 @@ def main() -> None:
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     config = Config.from_env()
-    with BattleShipTCPServer(config, db) as server:
+    with BattleShipTCPServer(config, db) as server, advertise(server.server_address):
         log.info("BattleShip protocol v1 listening on %s:%d", *server.server_address)
         try:
             server.serve_forever(poll_interval=0.25)

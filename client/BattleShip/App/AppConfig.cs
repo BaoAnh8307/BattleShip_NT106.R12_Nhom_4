@@ -16,6 +16,8 @@ public sealed class AppConfig
     /// <summary>true: dùng MockNetworkClient (server giả); false: dùng NetworkClient thật.</summary>
     public bool UseMock { get; init; } = true;
 
+    public bool AutoDiscover { get; init; }
+
     public string ServerHost { get; init; } = DefaultHost;
 
     public int ServerPort { get; init; } = DefaultPort;
@@ -42,6 +44,7 @@ public sealed class AppConfig
             return new AppConfig
             {
                 UseMock = raw.UseMock,
+                AutoDiscover = raw.AutoDiscover,
                 ServerHost = string.IsNullOrWhiteSpace(raw.ServerHost) ? DefaultHost : raw.ServerHost.Trim(),
                 ServerPort = raw.ServerPort is > 0 and <= 65535 ? raw.ServerPort : DefaultPort,
             };

@@ -36,13 +36,25 @@ public static class AppSession
         return new NetworkClient(SynchronizationContext.Current);
     }
 
+    public static void SelectServer(string host, int port)
+    {
+        Config = new AppConfig
+        {
+            AutoDiscover = Config.AutoDiscover,
+            UseMock = Config.UseMock,
+            ServerHost = host,
+            ServerPort = port
+        };
+    }
+
     /// <summary>Kết nối tới server (theo cấu hình) nếu chưa kết nối. Quá thời gian chờ thì ném lỗi.</summary>
-    public static async Task EnsureConnectedAsync(TimeSpan? timeout = null)
+    public static async Task EnsureConnectedAsync(TimeSpan? timeout = null, CancellationToken cancellationToken = default)
     {
         if (Client.State != SessionState.Disconnected)
             return;
 
-        using var cts = new CancellationTokenSource(timeout ?? TimeSpan.FromSeconds(5));
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        cts.CancelAfter(timeout ?? TimeSpan.FromSeconds(5));
         await Client.ConnectAsync(Config.ServerHost, Config.ServerPort, cts.Token);
     }
 
