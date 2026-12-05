@@ -94,3 +94,111 @@ public class FormLogin : Form
         }
         catch (Exception ex) { ShowConnectError(ex); }
         finally { if (!_lifetime.IsCancellationRequested) SetBusy(false); }
+    }
+
+    private async Task ConnectSelectedAsync()
+    {
+        if (_busy) return;
+        var endpoint = (_servers.SelectedItem as LanServer)?.Endpoint;
+        if (endpoint == null)
+        {
+            var value = _servers.Text.Trim();
+            if (IPAddress.TryParse(value, out var address))
+                endpoint = new IPEndPoint(address, AppSession.Config.ServerPort);
+            else if (!IPEndPoint.TryParse(value, out endpoint) || endpoint.Port == 0)
+            {
+                Theme.ShowError(_status, "Nhập địa chỉ IP hoặc IP:cổng hợp lệ.");
+                return;
+            }
+        }
+        SetBusy(true);
+        try { await ConnectEndpointAsync(endpoint); }
+        catch (Exception ex) { ShowConnectError(ex); }
+        finally { if (!_lifetime.IsCancellationRequested) SetBusy(false); }
+    }
+
+    private async Task ConnectEndpointAsync(IPEndPoint endpoint)
+    {
+        AppSession.SelectServer(endpoint.Address.ToString(), endpoint.Port);
+        Theme.ShowProgress(_status, $"Đang kết nối tới server…");
+        await AppSession.EnsureConnectedAsync(cancellationToken: _lifetime.Token);
+        if (_lifetime.IsCancellationRequested) return;
+        _needsServer = false;
+        SetPicker(false);
+        Theme.ShowInfo(_status, $"Đã kết nối tới server");
+    }
+
+    private void ShowConnectError(Exception ex)
+    {
+        if (_lifetime.IsCancellationRequested) return;
+        SetPicker(true);
+        Theme.ShowError(_status, ErrorTexts.FromException(ex, AppSession.Config));
+    }
+
+    protected override void OnFormClosed(FormClosedEventArgs e)
+    {
+        _lifetime.Cancel();
+        base.OnFormClosed(e);
+    }
+
+    private async Task LoginAsync()
+    {
+        if (_busy)
+            return;
+
+        var username = _username.Text.Trim();
+        var password = _password.Text;
+        if (username.Length == 0 || password.Length == 0)
+        {
+            Theme.ShowError(_status, "Hãy nhập tên đăng nhập và mật khẩu.");
+            return;
+        }
+
+        SetBusy(true);
+        Theme.ShowProgress(_status, "Đang kết nối tới server...");
+        try
+        {
+            await AppSession.EnsureConnectedAsync();
+            Theme.ShowProgress(_status, "Đang đăng nhập...");
+            AppSession.CurrentUser = await AppSession.Client.LoginAsync(username, password);
+            DialogResult = DialogResult.OK;
+        }
+        catch (Exception ex)
+        {
+            if (DiscoveryEnabled && AppSession.Client.State == SessionState.Disconnected)
+            {
+                _needsServer = true;
+                SetPicker(true);
+            }
+            Theme.ShowError(_status, ErrorTexts.FromException(ex, AppSession.Config));
+        }
+        finally
+        {
+            if (!IsDisposed)
+                SetBusy(false);
+        }
+    }
+
+    private void OpenRegister()
+    {
+        if (_busy)
+            return;
+
+        using var register = new FormRegister(_username.Text.Trim());
+        if (register.ShowDialog(this) == DialogResult.OK)
+        {
+            _username.Text = register.RegisteredUsername;
+            _password.Clear();
+            _password.Focus();
+            Theme.ShowInfo(_status, "Đăng ký thành công. Hãy đăng nhập.");
+        }
+    }
+
+    private void SetBusy(bool busy)
+    {
+        _busy = busy;
+        _loginButton.Enabled = !busy && !_needsServer;
+        _username.Enabled = !busy;
+        _password.Enabled = !busy;
+    }
+}
