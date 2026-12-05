@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Net.Security;
 using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
@@ -17,11 +18,12 @@ public sealed class NetworkClient : INetworkClient
 
     private readonly object _stateLock = new();
     private readonly UiDispatcher _ui;
+    private readonly bool _useTls;
     private readonly SemaphoreSlim _sendLock = new(1, 1);
     private readonly ConcurrentDictionary<int, TaskCompletionSource<JsonElement>> _pending = new();
 
     private TcpClient? _tcp;
-    private NetworkStream? _stream;
+    private Stream? _stream;
     private CancellationTokenSource? _lifetime;
     private Task? _receiveTask;
     private Task? _heartbeatTask;
@@ -33,8 +35,11 @@ public sealed class NetworkClient : INetworkClient
     private string? _lastServerError;
     private bool _disposed;
 
-    public NetworkClient(SynchronizationContext? uiContext = null)
-        => _ui = new UiDispatcher(uiContext);
+    public NetworkClient(SynchronizationContext? uiContext = null, bool useTls = false)
+    {
+        _ui = new UiDispatcher(uiContext);
+        _useTls = useTls;
+    }
 
     public SessionState State
     {
@@ -60,24 +65,36 @@ public sealed class NetworkClient : INetworkClient
             throw new InvalidOperationException("Client đã kết nối hoặc đang kết nối.");
 
         var tcp = new TcpClient();
+        Stream? stream = null;
         try
         {
             await tcp.ConnectAsync(host, port, cancellationToken).ConfigureAwait(false);
+            stream = tcp.GetStream();
+            if (_useTls)
+            {
+                var tls = new SslStream(stream);
+                stream = tls;
+                await tls.AuthenticateAsClientAsync(
+                    new SslClientAuthenticationOptions { TargetHost = host },
+                    cancellationToken).ConfigureAwait(false);
+            }
+
             _lifetime?.Dispose();
             _lost = 0;
             _lastServerError = null;
             _tcp = tcp;
-            _stream = tcp.GetStream();
+            _stream = stream;
             _lifetime = new CancellationTokenSource();
             SetState(SessionState.Connected);
             var now = DateTimeOffset.UtcNow;
             _lastReceive = now;
             _lastSend = now;
-            _receiveTask = ReceiveLoopAsync(_lifetime.Token);
+            _receiveTask = ReceiveLoopAsync(stream, _lifetime.Token);
             _heartbeatTask = HeartbeatLoopAsync(_lifetime.Token);
         }
         catch
         {
+            stream?.Dispose();
             tcp.Dispose();
             throw;
         }
@@ -312,7 +329,7 @@ public sealed class NetworkClient : INetworkClient
     private async Task WriteMessageAsync(string type, object data, int seq)
     {
         EnsureConnected();
-        NetworkStream stream = _stream!;
+        Stream stream = _stream!;
         string json = JsonSerializer.Serialize(new { type, seq, data });
         byte[] bytes = Encoding.UTF8.GetBytes(json + "\n");
         if (bytes.Length > MaxLineBytes)
@@ -332,13 +349,13 @@ public sealed class NetworkClient : INetworkClient
         }
     }
 
-    private async Task ReceiveLoopAsync(CancellationToken token)
+    private async Task ReceiveLoopAsync(Stream stream, CancellationToken token)
     {
         try
         {
             while (!token.IsCancellationRequested)
             {
-                string? line = await ReadLineAsync(_stream!, token).ConfigureAwait(false);
+                string? line = await ReadLineAsync(stream, token).ConfigureAwait(false);
                 if (line is null)
                     throw new IOException("Server đã đóng kết nối.");
                 if (line.Length == 0)
@@ -463,16 +480,18 @@ public sealed class NetworkClient : INetworkClient
         if (Interlocked.Exchange(ref _lost, 1) == 1)
             return;
 
+        string reason = _lastServerError ?? ex.Message;
         _lifetime?.Cancel();
-        SetState(SessionState.Disconnected);
-        FailPending(ex);
-        _ui.Raise(() => OnDisconnected?.Invoke(_lastServerError ?? ex.Message));
         try { _tcp?.Close(); } catch { }
+        _stream?.Dispose();
         _stream = null;
         _tcp = null;
+        SetState(SessionState.Disconnected);
+        FailPending(ex);
+        _ui.Raise(() => OnDisconnected?.Invoke(reason));
     }
 
-    private static async Task<string?> ReadLineAsync(NetworkStream stream, CancellationToken token)
+    private static async Task<string?> ReadLineAsync(Stream stream, CancellationToken token)
     {
         using var buffer = new MemoryStream();
         byte[] oneByte = new byte[1];

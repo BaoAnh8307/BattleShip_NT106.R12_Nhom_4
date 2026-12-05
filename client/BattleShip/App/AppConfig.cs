@@ -18,6 +18,8 @@ public sealed class AppConfig
 
     public bool AutoDiscover { get; init; }
 
+    public bool UseTls { get; init; }
+
     public string ServerHost { get; init; } = DefaultHost;
 
     public int ServerPort { get; init; } = DefaultPort;
@@ -45,6 +47,7 @@ public sealed class AppConfig
             {
                 UseMock = raw.UseMock,
                 AutoDiscover = raw.AutoDiscover,
+                UseTls = raw.UseTls,
                 ServerHost = string.IsNullOrWhiteSpace(raw.ServerHost) ? DefaultHost : raw.ServerHost.Trim(),
                 ServerPort = raw.ServerPort is > 0 and <= 65535 ? raw.ServerPort : DefaultPort,
             };

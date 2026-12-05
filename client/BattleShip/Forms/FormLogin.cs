@@ -22,7 +22,8 @@ public class FormLogin : Form
     private readonly LinkLabel _retry = Theme.Link("Tìm lại máy chủ");
     private bool _busy;
     private bool _needsServer;
-    private bool DiscoveryEnabled => AppSession.Config.AutoDiscover && !AppSession.Config.UseMock;
+    private bool DiscoveryEnabled => AppSession.Config.AutoDiscover
+        && !AppSession.Config.UseMock && !AppSession.Config.UseTls;
 
     public FormLogin()
     {
