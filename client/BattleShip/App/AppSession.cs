@@ -33,7 +33,7 @@ public static class AppSession
         if (config.UseMock)
             return new MockNetworkClient(SynchronizationContext.Current);
 
-        return new NetworkClient(SynchronizationContext.Current);
+        return new NetworkClient(SynchronizationContext.Current, useTls: config.UseTls);
     }
 
     public static void SelectServer(string host, int port)
@@ -42,6 +42,7 @@ public static class AppSession
         {
             AutoDiscover = Config.AutoDiscover,
             UseMock = Config.UseMock,
+            UseTls = Config.UseTls,
             ServerHost = host,
             ServerPort = port
         };

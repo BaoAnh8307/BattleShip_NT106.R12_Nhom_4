@@ -1,4 +1,5 @@
 using System.Net.Sockets;
+using System.Security.Authentication;
 using BattleShip.Network;
 
 namespace BattleShip.App;
@@ -34,6 +35,8 @@ public static class ErrorTexts
                 return FromCode(serverError.Code, serverError.Message);
             case OperationCanceledException or TimeoutException:
                 return "Hết thời gian chờ phản hồi từ server.";
+            case AuthenticationException:
+                return "Không xác thực được chứng chỉ TLS của server. Hãy kiểm tra tên miền và chứng chỉ.";
             case IOException or SocketException:
                 return config is null
                     ? "Không kết nối được tới server."
