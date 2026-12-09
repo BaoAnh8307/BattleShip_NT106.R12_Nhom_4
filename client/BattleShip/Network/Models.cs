@@ -40,7 +40,14 @@ public sealed record ShipSpec(string Name, int Length, string DisplayName);
 
 public sealed record LoginInfo(int UserId, string Username);
 
-public sealed record MatchFoundInfo(string Opponent, bool YouFirst);
+
+public sealed record MatchFoundInfo(string Opponent, bool YouFirst, string? MatchId = null);
+
+public sealed record ChatMessage(long Id, string Sender, string Text, string? MatchId = null)
+{
+    public const int MaxLength = 250;
+    public const int LobbyHistoryLimit = 50;
+}
 
 /// <summary>
 /// Dùng cho cả FIRE_RESULT (mình bắn) và OPPONENT_FIRED (đối thủ bắn vào mình).
