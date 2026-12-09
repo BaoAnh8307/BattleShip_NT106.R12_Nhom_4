@@ -15,6 +15,7 @@ from typing import Any
 from uuid import uuid4
 
 from logic import GameSession, LogicError
+from .chat_filter import moderate_chat
 from .protocol import ProtocolError, encode_message, event
 
 log = logging.getLogger("battleship.server.sessions")
@@ -54,6 +55,7 @@ class Match:
     first_id: str
     second_id: str
     db_match_id: int | None = None
+    next_chat_id: int = 1
 
 
 @dataclass
@@ -79,6 +81,8 @@ class SessionManager:
         self._rooms: dict[str, Room] = {}
         self._waiting: deque[str] = deque()
         self._matches: dict[str, Match] = {}
+        self._lobby_chat: deque[dict[str, Any]] = deque(maxlen=50)
+        self._next_lobby_chat_id = 1
 
     def register(self, client: ClientSession) -> None:
         with self._lock:
@@ -122,6 +126,34 @@ class SessionManager:
                 notes.extend(self._start_pair(p1, p2))
             return notes
 
+    def lobby_chat_history(self, client: ClientSession) -> list[dict[str, Any]]:
+        with self._lock:
+            self._require_state(client, "AUTHED")
+            return list(self._lobby_chat)
+
+    def send_lobby_chat(self, client: ClientSession, value: object) -> list[Notification]:
+        text = moderate_chat(value)
+        with self._lock:
+            self._require_state(client, "AUTHED")
+            data = {"id": self._next_lobby_chat_id, "sender": client.username, "text": text}
+            self._next_lobby_chat_id += 1
+            self._lobby_chat.append(data)
+            message = event("CHAT_MESSAGE", data)
+            return [(self._sessions[sid], message) for sid in self._online.values()]
+
+    def send_match_chat(self, client: ClientSession, match_id: object, value: object) -> list[Notification]:
+        text = moderate_chat(value)
+        with self._lock:
+            self._require_state(client, "PLAYING")
+            match = self._get_match(client)
+            if match_id != client.match_id:
+                raise ProtocolError("BAD_STATE", "Tin nhắn không thuộc trận đang chơi")
+            message = event("CHAT_MESSAGE", {
+                "id": match.next_chat_id, "sender": client.username, "text": text, "match_id": client.match_id,
+            })
+            match.next_chat_id += 1
+            return [(self._sessions[sid], message) for sid in (match.first_id, match.second_id)]
+
     def _start_pair(self, p1: ClientSession, p2: ClientSession) -> list[Notification]:
         p1_id, p2_id = p1.session_id, p2.session_id
         match_id = uuid4().hex
@@ -132,8 +164,12 @@ class SessionManager:
         p1.match_id = p2.match_id = match_id
         p1.peer_session_id, p2.peer_session_id = p2_id, p1_id
         return [
-            (p1, event("MATCH_FOUND", {"opponent": p2.username, "you_first": p1.user_id == first_user})),
-            (p2, event("MATCH_FOUND", {"opponent": p1.username, "you_first": p2.user_id == first_user})),
+            (p1, event("MATCH_FOUND", {
+                "opponent": p2.username, "you_first": p1.user_id == first_user, "match_id": match_id,
+            })),
+            (p2, event("MATCH_FOUND", {
+                "opponent": p1.username, "you_first": p2.user_id == first_user, "match_id": match_id,
+            })),
         ]
 
     def _leave_room(self, client: ClientSession) -> None:
