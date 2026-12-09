@@ -52,6 +52,7 @@ public sealed class NetworkClient : INetworkClient
     public event Action<FireResultInfo>? OnFireResult;
     public event Action<FireResultInfo>? OnOpponentFired;
     public event Action<GameOverInfo>? OnGameOver;
+    public event Action<ChatMessage>? OnChatMessage;
     public event Action<string>? OnDisconnected;
 
     public async Task ConnectAsync(string host, int port, CancellationToken cancellationToken = default)
@@ -282,6 +283,29 @@ public sealed class NetworkClient : INetworkClient
     public Task LeaveRoomAsync() => SendRequestAsync("LEAVE_ROOM", new { }, "ACK");
     public Task StartRoomAsync() => SendRequestAsync("START_ROOM", new { }, "ACK");
 
+    public async Task<IReadOnlyList<ChatMessage>> GetLobbyChatAsync()
+    {
+        EnsureState(SessionState.Authed);
+        var data = await SendRequestAsync("GET_LOBBY_CHAT", new { }, "LOBBY_CHAT_HISTORY").ConfigureAwait(false);
+        return data.GetProperty("messages").EnumerateArray().Select(ParseChatMessage).ToArray();
+    }
+
+    public Task SendLobbyChatAsync(string text)
+    {
+        EnsureState(SessionState.Authed);
+        return SendRequestAsync("SEND_LOBBY_CHAT", new { text }, "ACK");
+    }
+
+    public Task SendMatchChatAsync(string matchId, string text)
+    {
+        EnsureState(SessionState.Playing);
+        return SendRequestAsync("SEND_MATCH_CHAT", new { match_id = matchId, text }, "ACK");
+    }
+
+    private static ChatMessage ParseChatMessage(JsonElement data) => new(
+        data.GetProperty("id").GetInt64(), GetString(data, "sender"), GetString(data, "text"),
+        OptionalString(data, "match_id"));
+
     public async Task PingAsync()
     {
         EnsureConnected();
@@ -402,18 +426,23 @@ public sealed class NetworkClient : INetworkClient
 
         if (reference.HasValue && _pending.TryGetValue(reference.Value, out var pending))
         {
-            if (type is "ROOM" or "ROOM_LIST" or "ACK" or "LOGIN_OK" or "STATS" or "HISTORY" or "PONG" or "FIRE_RESULT")
+            if (type is "ROOM" or "ROOM_LIST" or "ACK" or "LOGIN_OK" or "STATS" or "HISTORY" or "PONG" or "FIRE_RESULT" or "LOBBY_CHAT_HISTORY")
                 pending.TrySetResult(root.Clone());
         }
 
         switch (type)
         {
+            case "CHAT_MESSAGE":
+                var chat = ParseChatMessage(data);
+                _ui.Raise(() => OnChatMessage?.Invoke(chat));
+                break;
             case "MATCH_FOUND":
                 {
                     SetState(SessionState.Placing);
                     var match = new MatchFoundInfo(
                         GetString(data, "opponent"),
-                        GetBool(data, "you_first"));
+                        GetBool(data, "you_first"),
+                        OptionalString(data, "match_id"));
                     _ui.Raise(() => OnMatchFound?.Invoke(match));
                     break;
                 }
