@@ -15,25 +15,51 @@ public static class BattleFlow
 {
     /// <summary>Như <see cref="RunAsync"/> nhưng không chờ lệnh đầu hàng (nếu có) gửi xong.</summary>
     public static DialogResult Run(IWin32Window? owner, MatchFoundInfo match, IReadOnlyList<ShipPlacement> ships) =>
-        Show(owner, match, ships).Result;
+        Show(owner, match, ships, null).Result;
 
     /// <summary>Mở màn chiến đấu; khi đóng, chờ các lệnh còn dang dở (ví dụ đầu hàng) gửi xong rồi mới trả về.</summary>
-    public static async Task<DialogResult> RunAsync(IWin32Window? owner, MatchFoundInfo match, IReadOnlyList<ShipPlacement> ships)
+    public static async Task<DialogResult> RunAsync(
+        IWin32Window? owner, MatchFoundInfo match, IReadOnlyList<ShipPlacement> ships,
+        IReadOnlyList<ChatMessage>? initialChat = null)
     {
-        var (result, pending) = Show(owner, match, ships);
+        var (result, pending) = Show(owner, match, ships, initialChat);
         await pending;
         return result;
     }
 
-    private static (DialogResult Result, Task Pending) Show(IWin32Window? owner, MatchFoundInfo match, IReadOnlyList<ShipPlacement> ships)
+    private static (DialogResult Result, Task Pending) Show(
+        IWin32Window? owner, MatchFoundInfo match, IReadOnlyList<ShipPlacement> ships,
+        IReadOnlyList<ChatMessage>? initialChat)
     {
         var playerName = AppSession.CurrentUser?.Username ?? "Bạn";
         using var form = new FormBattle(ships, playerName, match.Opponent);
         var view = new FormBattleView(form);
-        using var controller = new BattleController(view, AppSession.Client, match);
+        var client = AppSession.Client;
+        using var controller = new BattleController(view, client, match);
         controller.Start();
 
-        var result = owner is null ? form.ShowDialog() : form.ShowDialog(owner);
-        return (result, controller.Completion);
+        if (match.MatchId is { } matchId)
+        {
+            form.MatchChat.SendAsync = text => client.SendMatchChatAsync(matchId, text);
+            form.MatchChat.CanSend = client.State == SessionState.Playing;
+            if (initialChat is not null)
+                form.MatchChat.AddHistory(initialChat.Where(message => message.MatchId == matchId));
+        }
+        void ReceiveChat(ChatMessage message)
+        {
+            if (message.MatchId is not null && message.MatchId == match.MatchId)
+                form.MatchChat.AddMessage(message);
+        }
+
+        client.OnChatMessage += ReceiveChat;
+        try
+        {
+            var result = owner is null ? form.ShowDialog() : form.ShowDialog(owner);
+            return (result, controller.Completion);
+        }
+        finally
+        {
+            client.OnChatMessage -= ReceiveChat;
+        }
     }
 }

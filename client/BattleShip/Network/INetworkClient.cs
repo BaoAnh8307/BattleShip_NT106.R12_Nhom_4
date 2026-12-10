@@ -19,6 +19,9 @@ public interface INetworkClient : IAsyncDisposable
     Task<RoomInfo> GetRoomAsync();
     Task<RoomInfo> LockRoomAsync(bool value);
     Task<RoomInfo> SetRoomReadyAsync(bool value);
+    Task<IReadOnlyList<ChatMessage>> GetLobbyChatAsync();
+    Task SendLobbyChatAsync(string text);
+    Task SendMatchChatAsync(string matchId, string text);
     Task<RoomInfo> KickGuestAsync(string guest);
     Task LeaveRoomAsync();
     Task StartRoomAsync();
@@ -44,6 +47,8 @@ public interface INetworkClient : IAsyncDisposable
 
     /// <summary>GAME_OVER: hết ván.</summary>
     event Action<GameOverInfo>? OnGameOver;
+
+    event Action<ChatMessage>? OnChatMessage;
 
     /// <summary>Mất kết nối với server (socket đứt, PING timeout...). Tham số là lý do hiển thị.</summary>
     event Action<string>? OnDisconnected;

@@ -28,6 +28,8 @@ public sealed class MockNetworkClient : INetworkClient
         ["test"] = (2, "test123"),
     };
     private readonly List<HistoryEntry> _history = [];
+    private readonly Queue<ChatMessage> _lobbyChat = new();
+    private long _nextLobbyChatId = 1;
 
     private SessionState _state = SessionState.Disconnected;
     private (string Code, string Message)? _forcedError;
@@ -42,6 +44,8 @@ public sealed class MockNetworkClient : INetworkClient
     private bool _youFirst;
     private Turn _turn = Turn.None;
     private DateTimeOffset _matchStart;
+    private string? _matchId;
+    private long _nextMatchChatId;
 
     /// <param name="uiContext">Truyền <c>SynchronizationContext.Current</c> trên luồng UI. Null: bắn event trực tiếp.</param>
     /// <param name="seed">Cố định để bot ngẫu nhiên lặp lại được (dùng khi test).</param>
@@ -81,6 +85,7 @@ public sealed class MockNetworkClient : INetworkClient
     public event Action<FireResultInfo>? OnFireResult;
     public event Action<FireResultInfo>? OnOpponentFired;
     public event Action<GameOverInfo>? OnGameOver;
+    public event Action<ChatMessage>? OnChatMessage;
     public event Action<string>? OnDisconnected;
 
     public async Task ConnectAsync(string host, int port, CancellationToken cancellationToken = default)
@@ -359,6 +364,47 @@ public sealed class MockNetworkClient : INetworkClient
 
     public async Task PingAsync() => await BeginAsync();
 
+    public async Task<IReadOnlyList<ChatMessage>> GetLobbyChatAsync()
+    {
+        await BeginAsync();
+        lock (_gate)
+        {
+            RequireStateLocked(SessionState.Authed);
+            return _lobbyChat.ToArray();
+        }
+    }
+
+    public async Task SendLobbyChatAsync(string text)
+    {
+        await BeginAsync();
+        ChatMessage message;
+        lock (_gate)
+        {
+            RequireStateLocked(SessionState.Authed);
+            string filtered = MockChatFilter.Moderate(text);
+            message = new ChatMessage(_nextLobbyChatId++, _username!, filtered);
+            _lobbyChat.Enqueue(message);
+            if (_lobbyChat.Count > ChatMessage.LobbyHistoryLimit)
+                _lobbyChat.Dequeue();
+        }
+        Raise(() => OnChatMessage?.Invoke(message));
+    }
+
+    public async Task SendMatchChatAsync(string matchId, string text)
+    {
+        await BeginAsync();
+        ChatMessage message;
+        lock (_gate)
+        {
+            RequireStateLocked(SessionState.Playing);
+            if (matchId != _matchId)
+                throw Err(ErrorCodes.BadState, "Tin nhắn không thuộc trận đang chơi");
+            string filtered = MockChatFilter.Moderate(text);
+            message = new ChatMessage(_nextMatchChatId++, _username!, filtered, matchId);
+        }
+        Raise(() => OnChatMessage?.Invoke(message));
+    }
+
     public ValueTask DisposeAsync() => new(DisconnectAsync());
 
     // ----- Hàm hỗ trợ thử GUI -----
@@ -445,7 +491,9 @@ public sealed class MockNetworkClient : INetworkClient
             _turn = Turn.None;
             _matchStart = DateTimeOffset.Now;
             _state = SessionState.Placing;
-            info = new MatchFoundInfo(OpponentName, _youFirst);
+            _matchId = Guid.NewGuid().ToString("N");
+            _nextMatchChatId = 1;
+            info = new MatchFoundInfo(OpponentName, _youFirst, _matchId);
         }
         Raise(() => OnMatchFound?.Invoke(info));
     }
@@ -539,6 +587,7 @@ public sealed class MockNetworkClient : INetworkClient
 
     private void ResetMatchLocked()
     {
+        _matchId = null;
         _myBoard = null;
         _botBoard = null;
         _turn = Turn.None;

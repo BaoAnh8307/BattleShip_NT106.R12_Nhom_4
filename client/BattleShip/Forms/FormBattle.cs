@@ -20,6 +20,7 @@ public class FormBattle : Form
     private readonly Button _btnSurrender;
     private readonly Button _btnLeave;
     private readonly System.Windows.Forms.Timer _turnTimer;
+    internal ChatPanel MatchChat { get; } = new("Chat trong trận");
 
     // ----- Game State -----
     public bool IsMyTurn { get; private set; }
@@ -53,7 +54,7 @@ public class FormBattle : Form
         string opponentName = "Đối thủ")
     {
         // 1. Áp dụng chuẩn Theme chung
-        Theme.ApplyForm(this, 980, 700);
+        Theme.ApplyForm(this, 1180, 680);
         Text = $"BattleShip - Trận chiến giữa [{playerName}] và [{opponentName}]";
 
         // 2. Tiêu đề
@@ -102,17 +103,17 @@ public class FormBattle : Form
         Controls.Add(_lblTimer);
 
         // 5. Thẻ người chơi bên trái (Bạn)
-        var myHeaderPanel = CreatePlayerHeader(50, 95, 410, playerName, isMe: true, out _lblMyPlayerName, out _lblMyFleetStatus);
+        var myHeaderPanel = CreatePlayerHeader(30, 95, 360, playerName, isMe: true, out _lblMyPlayerName, out _lblMyFleetStatus);
         Controls.Add(myHeaderPanel);
 
         // 6. Thẻ người chơi bên phải (Đối thủ)
-        var enemyHeaderPanel = CreatePlayerHeader(520, 95, 410, opponentName, isMe: false, out _lblEnemyPlayerName, out _lblEnemyFleetStatus);
+        var enemyHeaderPanel = CreatePlayerHeader(420, 95, 360, opponentName, isMe: false, out _lblEnemyPlayerName, out _lblEnemyFleetStatus);
         Controls.Add(enemyHeaderPanel);
 
         // 7. Bàn cờ của mình (My Board)
         _myBoard = new BoardPanel
         {
-            Bounds = new Rectangle(50, 145, 410, 360),
+            Bounds = new Rectangle(30, 145, 360, 360),
             ShowShips = true,           // Luôn thấy tàu của mình
             ShowCoordinates = true,     // Hiện tọa độ 0..9
             Mode = BoardMode.Disabled,  // Không cho tự click bắn lên bàn mình
@@ -124,7 +125,7 @@ public class FormBattle : Form
         // 8. Bàn cờ đối thủ / Bảng ngắm bắn (Enemy Board)
         _enemyBoard = new BoardPanel
         {
-            Bounds = new Rectangle(520, 145, 410, 360),
+            Bounds = new Rectangle(420, 145, 360, 360),
             ShowShips = false,          // Ẩn tàu đối thủ
             ShowCoordinates = true,     // Hiện tọa độ 0..9
             Mode = BoardMode.Disabled,  // Chưa tới lượt thì khóa
@@ -133,19 +134,22 @@ public class FormBattle : Form
         _enemyBoard.CellClicked += OnEnemyCellClicked;
         Controls.Add(_enemyBoard);
 
+        MatchChat.Bounds = new Rectangle(810, 95, 340, 545);
+        Controls.Add(MatchChat);
+
         // 9. Nhật ký trận đấu (Battle Log)
         var lblLogTitle = new Label
         {
             Text = "📜 LỊCH SỬ BẮN:",
             Font = new Font("Segoe UI", 10f, FontStyle.Bold),
             ForeColor = Theme.Muted,
-            Bounds = new Rectangle(50, 515, 200, 20)
+            Bounds = new Rectangle(30, 515, 200, 20)
         };
         Controls.Add(lblLogTitle);
 
         _rtbLog = new RichTextBox
         {
-            Bounds = new Rectangle(50, 540, 680, 100),
+            Bounds = new Rectangle(30, 540, 550, 100),
             BackColor = Theme.Field,
             ForeColor = Theme.Text,
             BorderStyle = BorderStyle.None,
@@ -158,7 +162,7 @@ public class FormBattle : Form
         _btnSurrender = new Button
         {
             Text = "🏳 Đầu Hàng",
-            Bounds = new Rectangle(750, 540, 180, 44),
+            Bounds = new Rectangle(600, 540, 180, 44),
             FlatStyle = FlatStyle.Flat,
             BackColor = Color.FromArgb(160, 45, 55),
             ForeColor = Color.White,
@@ -172,7 +176,7 @@ public class FormBattle : Form
         _btnLeave = new Button
         {
             Text = "🚪 Rời Trận",
-            Bounds = new Rectangle(750, 596, 180, 44),
+            Bounds = new Rectangle(600, 596, 180, 44),
             FlatStyle = FlatStyle.Flat,
             BackColor = Color.FromArgb(60, 75, 95),
             ForeColor = Color.White,
@@ -409,6 +413,7 @@ public class FormBattle : Form
         _enemyBoard.Mode = BoardMode.Disabled;
         _btnSurrender.Enabled = false;
         _btnLeave.Enabled = true;
+        MatchChat.CanSend = false;
 
         if (isWinner)
         {

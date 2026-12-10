@@ -17,6 +17,7 @@ CLIENT_TYPES = {
     *ROOM_STATES,
     "REGISTER", "LOGIN", "FIND_MATCH", "PLACE_SHIPS", "READY", "FIRE", "SURRENDER",
     "GET_STATS", "GET_HISTORY", "PING",
+    "GET_LOBBY_CHAT", "SEND_LOBBY_CHAT", "SEND_MATCH_CHAT",
 }
 
 ALLOWED_STATES = {
@@ -30,6 +31,9 @@ ALLOWED_STATES = {
     "SURRENDER": ("PLACING", "READY", "PLAYING"),
     "GET_STATS": ("AUTHED",),
     "GET_HISTORY": ("AUTHED",),
+    "GET_LOBBY_CHAT": ("AUTHED",),
+    "SEND_LOBBY_CHAT": ("AUTHED",),
+    "SEND_MATCH_CHAT": ("PLAYING",),
 }
 
 
@@ -43,6 +47,12 @@ def dispatch(client: ClientSession, message: dict[str, Any], manager: SessionMan
     manager._require_state(client, *ALLOWED_STATES[kind])
     if kind in ROOM_STATES:
         return manager.room_request(client, kind, data, seq)
+    if kind == "GET_LOBBY_CHAT":
+        return [(client, event("LOBBY_CHAT_HISTORY", {"messages": manager.lobby_chat_history(client)}, seq))]
+    if kind == "SEND_LOBBY_CHAT":
+        return [(client, event("ACK", ref=seq)), *manager.send_lobby_chat(client, data.get("text"))]
+    if kind == "SEND_MATCH_CHAT":
+        return [(client, event("ACK", ref=seq)), *manager.send_match_chat(client, data.get("match_id"), data.get("text"))]
     if kind == "REGISTER":
         require_version(data)
         username, password = require_credentials(data, register=True)

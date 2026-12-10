@@ -11,6 +11,7 @@ public sealed class FormLobby : Form
     private readonly Button _logout = Theme.PrimaryButton("Đăng xuất");
     private readonly Button _stats = Theme.PrimaryButton("Thống kê / Lịch sử");
     private readonly Label _status = Theme.Status();
+    private readonly ChatPanel _chat = new("Chat sảnh", ChatMessage.LobbyHistoryLimit);
     private readonly Func<Form>? _createStats;
     private bool _waiting;
     private bool _placing;
@@ -20,21 +21,19 @@ public sealed class FormLobby : Form
     {
         _createStats = createStats;
         Text = "BattleShip - Sảnh";
-        Theme.ApplyForm(this, 800, 458);
+        Theme.ApplyForm(this, 980, 478);
 
         var layout = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
             Padding = new Padding(20),
-            ColumnCount = 1,
-            RowCount = 5
+            ColumnCount = 2,
+            RowCount = 2
         };
-        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 43));
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 57));
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 56));
-        layout.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 100));
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 48));
-        layout.RowStyles.Add(new RowStyle(SizeType.Percent, 45));
+        layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
         var header = new TableLayoutPanel
         {
@@ -57,36 +56,36 @@ public sealed class FormLobby : Form
         header.Controls.Add(greeting, 0, 0);
         header.Controls.Add(_logout, 1, 0);
 
-        var actions = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Anchor = AnchorStyles.Bottom };
-        var heading = Theme.Heading("Chơi cùng bạn bè", 20);
-        heading.Anchor = AnchorStyles.Bottom;
-        void AddAction(Button button, string caption)
+        var actions = new TableLayoutPanel
         {
-            var choice = new FlowLayoutPanel
-            {
-                FlowDirection = FlowDirection.TopDown,
-                WrapContents = false,
-                Size = new Size(240, 96),
-                Margin = new Padding(8, 0, 8, 0)
-            };
-            button.Size = new Size(240, 60);
-            var hint = Theme.FieldLabel(caption);
-            hint.Width = 240;
-            hint.TextAlign = ContentAlignment.MiddleCenter;
-            choice.Controls.AddRange([button, hint]);
-            actions.Controls.Add(choice);
-        }
-        AddAction(_create, "Làm chủ phòng mới");
-        AddAction(_find, "Xem các phòng còn chỗ");
+            Dock = DockStyle.Fill,
+            Padding = new Padding(4, 34, 20, 0),
+            ColumnCount = 1,
+            RowCount = 5
+        };
+        actions.RowStyles.Add(new RowStyle(SizeType.Absolute, 74));
+        actions.RowStyles.Add(new RowStyle(SizeType.Absolute, 74));
+        actions.RowStyles.Add(new RowStyle(SizeType.Absolute, 48));
+        actions.RowStyles.Add(new RowStyle(SizeType.Absolute, 52));
+        actions.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        _create.Size = _find.Size = new Size(250, 58);
+        _create.Anchor = _find.Anchor = AnchorStyles.None;
         _status.Dock = DockStyle.Fill;
-        _stats.Width = 200;
+        _stats.Width = 220;
         _stats.Anchor = AnchorStyles.None;
+        actions.Controls.Add(_create, 0, 0);
+        actions.Controls.Add(_find, 0, 1);
+        actions.Controls.Add(_status, 0, 2);
+        actions.Controls.Add(_stats, 0, 3);
+
+        _chat.Dock = DockStyle.Fill;
+        _chat.Margin = new Padding(12, 16, 2, 0);
+        _chat.SendAsync = _client.SendLobbyChatAsync;
 
         layout.Controls.Add(header, 0, 0);
-        layout.Controls.Add(heading, 0, 1);
-        layout.Controls.Add(actions, 0, 2);
-        layout.Controls.Add(_status, 0, 3);
-        layout.Controls.Add(_stats, 0, 4);
+        layout.SetColumnSpan(header, 2);
+        layout.Controls.Add(actions, 0, 1);
+        layout.Controls.Add(_chat, 1, 1);
         Controls.Add(layout);
 
         _find.Click += async (_, _) => await OpenRoomsAsync(false);
@@ -101,11 +100,13 @@ public sealed class FormLobby : Form
         UpdateButtons();
     }
 
-    protected override void OnShown(EventArgs e)
+    protected override async void OnShown(EventArgs e)
     {
         base.OnShown(e);
         _client.OnDisconnected += Disconnected;
         _client.OnGameOver += GameOver;
+        _client.OnChatMessage += ChatReceived;
+        await RefreshChatAsync();
     }
 
     protected override void OnFormClosed(FormClosedEventArgs e)
@@ -113,6 +114,7 @@ public sealed class FormLobby : Form
         _leaving = true;
         _client.OnDisconnected -= Disconnected;
         _client.OnGameOver -= GameOver;
+        _client.OnChatMessage -= ChatReceived;
         base.OnFormClosed(e);
     }
 
@@ -122,6 +124,28 @@ public sealed class FormLobby : Form
         _create.Enabled = _find.Enabled = idle;
         _stats.Enabled = idle && _createStats != null;
         _logout.Enabled = !_leaving && !_waiting;
+        _chat.CanSend = idle;
+    }
+
+    private void ChatReceived(ChatMessage message)
+    {
+        if (!_leaving && message.MatchId is null)
+            _chat.AddMessage(message);
+    }
+
+    private async Task RefreshChatAsync()
+    {
+        if (_leaving || _client.State != SessionState.Authed) return;
+        try
+        {
+            var messages = await _client.GetLobbyChatAsync();
+            if (!_leaving) _chat.AddHistory(messages);
+        }
+        catch (Exception ex)
+        {
+            if (!_leaving && !_waiting)
+                _chat.ShowError(ErrorTexts.FromException(ex, AppSession.Config));
+        }
     }
 
     private async Task OpenRoomsAsync(bool host)
@@ -159,7 +183,11 @@ public sealed class FormLobby : Form
         finally
         {
             _waiting = false;
-            if (!_leaving) UpdateButtons();
+            if (!_leaving)
+            {
+                UpdateButtons();
+                await RefreshChatAsync();
+            }
         }
     }
 
@@ -170,7 +198,24 @@ public sealed class FormLobby : Form
         Theme.ShowInfo(_status, $"Đã tìm thấy đối thủ: {match.Opponent}");
 
         using var place = new FormPlaceShips(match);
-        var result = place.ShowDialog(this);
+        // GAME_START có thể tới ngay trước tin nhắn đầu tiên, lúc cửa sổ đặt tàu đang đóng.
+        var initialChat = new List<ChatMessage>();
+        void CaptureChat(ChatMessage message)
+        {
+            if (match.MatchId is not null && message.MatchId == match.MatchId)
+                initialChat.Add(message);
+        }
+
+        DialogResult result;
+        _client.OnChatMessage += CaptureChat;
+        try
+        {
+            result = place.ShowDialog(this);
+        }
+        finally
+        {
+            _client.OnChatMessage -= CaptureChat;
+        }
 
         if (result == DialogResult.Abort || _client.State == SessionState.Disconnected)
         {
@@ -182,7 +227,7 @@ public sealed class FormLobby : Form
 
         if (result == DialogResult.OK)
         {
-            var battleResult = await BattleFlow.RunAsync(this, match, place.PlacedShips);
+            var battleResult = await BattleFlow.RunAsync(this, match, place.PlacedShips, initialChat);
             _placing = false;
 
             if (battleResult == DialogResult.Abort || _client.State == SessionState.Disconnected)
