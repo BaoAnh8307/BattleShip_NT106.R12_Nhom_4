@@ -24,10 +24,18 @@
 		<PackageReference Include="ReaLTaiizor" Version="3.8.2.1" />
 		<EmbeddedResource Include="..\..\server\chat_blocklist.txt" LogicalName="BattleShip.ChatBlocklist" />
 	</ItemGroup>
+
 	<ItemGroup>
 		<Content Include="Assets\Ships\*.png">
 			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
 		</Content>
+	</ItemGroup>
+
+	<ItemGroup>
+		<None Update="Assets\Audio\**\*">
+			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+			<CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+		</None>
 	</ItemGroup>
 
 </Project>
