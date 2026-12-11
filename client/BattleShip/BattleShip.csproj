@@ -20,6 +20,7 @@
 	</ItemGroup>
 
 	<ItemGroup>
+		<PackageReference Include="NAudio" Version="3.3.0" />
 		<PackageReference Include="ReaLTaiizor" Version="3.8.2.1" />
 		<EmbeddedResource Include="..\..\server\chat_blocklist.txt" LogicalName="BattleShip.ChatBlocklist" />
 	</ItemGroup>

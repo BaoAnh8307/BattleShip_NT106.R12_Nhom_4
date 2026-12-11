@@ -1,4 +1,4 @@
-using BattleShip.App;
+﻿using BattleShip.App;
 using BattleShip.Controls;
 using BattleShip.Network;
 
@@ -37,10 +37,18 @@ public class FormPlaceShips : Form
         BuildLayout();
 
         _board.Mode = BoardMode.Place;
-        _board.ShipPlaced += _ => OnShipPlaced();
+        _board.ShipPlaced += _ =>
+        {
+            AppSession.Audio.PlaySfx(AudioCue.ShipPlace);
+            OnShipPlaced();
+        };
+        _board.PlacementRejected += () => AppSession.Audio.PlaySfx(AudioCue.Invalid);
         _clearButton.Click += (_, _) => ClearAll();
         _readyButton.Click += async (_, _) => await ReadyAsync();
         KeyDown += OnFormKeyDown;
+
+        foreach (var button in _shipButtons.Values.Append(_clearButton).Append(_readyButton))
+            button.Click += (_, _) => AppSession.Audio.PlaySfx(AudioCue.UiClick);
 
         var client = AppSession.Client;
         client.OnGameStart += HandleGameStart;
@@ -177,6 +185,7 @@ public class FormPlaceShips : Form
             return;
         }
 
+        AppSession.Audio.PlaySetupBgm();
         SelectShip(PlacementPlan.NextUnplaced(_board.PlacedShips));
     }
 
@@ -279,13 +288,18 @@ public class FormPlaceShips : Form
 
     // ----- Sự kiện từ server -----
 
-    private void HandleGameStart() => RunOnUi(() => DialogResult = DialogResult.OK);
+    private void HandleGameStart() => RunOnUi(() =>
+    {
+        AppSession.Audio.StopSetupBgm();
+        DialogResult = DialogResult.OK;
+    });
 
     private void HandleMatchCancelled(string reason) => RunOnUi(() =>
     {
         if (_leaving)
             return;
         _leaving = true;
+        AppSession.Audio.StopSetupBgm();
         MessageBox.Show(this, "Đối thủ đã rời trận. Bạn sẽ quay về sảnh.",
             "BattleShip", MessageBoxButtons.OK, MessageBoxIcon.Information);
         DialogResult = DialogResult.Cancel;
@@ -296,6 +310,7 @@ public class FormPlaceShips : Form
         if (_leaving)
             return;
         _leaving = true;
+        AppSession.Audio.StopSetupBgm();
         MessageBox.Show(this, reason, "BattleShip", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         DialogResult = DialogResult.Abort;
     });
@@ -341,6 +356,7 @@ public class FormPlaceShips : Form
         client.OnGameStart -= HandleGameStart;
         client.OnMatchCancelled -= HandleMatchCancelled;
         client.OnDisconnected -= HandleDisconnected;
+        AppSession.Audio.StopSetupBgm();
         base.OnFormClosed(e);
     }
 

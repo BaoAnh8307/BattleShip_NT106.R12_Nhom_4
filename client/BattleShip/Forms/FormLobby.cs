@@ -91,6 +91,8 @@ public sealed class FormLobby : Form
         _find.Click += async (_, _) => await OpenRoomsAsync(false);
         _create.Click += async (_, _) => await OpenRoomsAsync(true);
         _logout.Click += async (_, _) => await ReturnToLoginAsync();
+        foreach (var button in new[] { _create, _find, _logout, _stats })
+            button.Click += (_, _) => AppSession.Audio.PlaySfx(AudioCue.UiClick);
         _stats.Click += (_, _) =>
         {
             if (_createStats is null) return;
@@ -103,6 +105,7 @@ public sealed class FormLobby : Form
     protected override async void OnShown(EventArgs e)
     {
         base.OnShown(e);
+        StartLobbyMusic();
         _client.OnDisconnected += Disconnected;
         _client.OnGameOver += GameOver;
         _client.OnChatMessage += ChatReceived;
@@ -116,6 +119,13 @@ public sealed class FormLobby : Form
         _client.OnGameOver -= GameOver;
         _client.OnChatMessage -= ChatReceived;
         base.OnFormClosed(e);
+    }
+
+    private void StartLobbyMusic()
+    {
+        AppSession.Audio.PlayLobbyBgm();
+        if (AppSession.Audio.LastError is { Length: > 0 } error)
+            Theme.ShowError(_status, $"Không phát được nhạc sảnh: {error}");
     }
 
     private void UpdateButtons()
@@ -165,6 +175,7 @@ public sealed class FormLobby : Form
                     if (list.ShowDialog(this) != DialogResult.OK || list.JoinedRoom == null) return;
                     room = list.JoinedRoom;
                 }
+
                 if (_leaving) return;
                 using var waitingRoom = new FormRoom(room, host);
                 waitingRoom.ShowDialog(this);
@@ -220,7 +231,6 @@ public sealed class FormLobby : Form
         if (result == DialogResult.Abort || _client.State == SessionState.Disconnected)
         {
             _placing = false;
-            // FormPlaceShips đã báo lý do mất kết nối.
             await ReturnToLoginAsync();
             return;
         }
@@ -232,16 +242,17 @@ public sealed class FormLobby : Form
 
             if (battleResult == DialogResult.Abort || _client.State == SessionState.Disconnected)
             {
-                // FormBattleView đã báo lý do mất kết nối.
                 await ReturnToLoginAsync();
                 return;
             }
 
+            StartLobbyMusic();
             Theme.ShowInfo(_status, "Ván đã kết thúc. Bạn có thể tìm trận mới.");
         }
         else
         {
             _placing = false;
+            StartLobbyMusic();
             Theme.ShowProgress(_status, "Đã quay lại sảnh.");
         }
         UpdateButtons();
@@ -264,6 +275,7 @@ public sealed class FormLobby : Form
     {
         if (_leaving) return;
         _leaving = true;
+        AppSession.Audio.StopAll();
         UpdateButtons();
         foreach (var child in OwnedForms) child.DialogResult = DialogResult.Abort;
         if (reason != null)
@@ -278,6 +290,7 @@ public sealed class FormLobby : Form
             MessageBox.Show(this, ErrorTexts.FromException(ex, AppSession.Config),
                 "BattleShip", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
+
         if (!IsDisposed)
             DialogResult = DialogResult.Retry;
     }

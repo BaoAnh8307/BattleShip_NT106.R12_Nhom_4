@@ -1,4 +1,4 @@
-using System.ComponentModel;
+﻿using System.ComponentModel;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using BattleShip.Network;
@@ -58,6 +58,9 @@ public class BoardPanel : Control
 
     /// <summary>Mode = Place: người chơi vừa đặt xong <see cref="CurrentShip"/>.</summary>
     public event Action<ShipPlacement>? ShipPlaced;
+
+    /// <summary>Mode = Place: thao tác đặt tàu bị từ chối do nằm ngoài bảng hoặc chồng tàu.</summary>
+    public event Action? PlacementRejected;
 
     // ----- Thuộc tính -----
 
@@ -288,6 +291,10 @@ public class BoardPanel : Control
                 _currentShip = null;
                 Invalidate();
                 ShipPlaced?.Invoke(placement);
+            }
+            else
+            {
+                PlacementRejected?.Invoke();
             }
         }
     }
