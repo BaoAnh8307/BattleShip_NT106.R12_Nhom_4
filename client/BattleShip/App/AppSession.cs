@@ -1,4 +1,4 @@
-using BattleShip.Network;
+﻿using BattleShip.Network;
 
 namespace BattleShip.App;
 
@@ -9,6 +9,9 @@ namespace BattleShip.App;
 public static class AppSession
 {
     private static INetworkClient? _client;
+
+    /// <summary>Audio manager dùng chung trong suốt vòng đời ứng dụng.</summary>
+    public static AudioManager Audio { get; } = new();
 
     public static AppConfig Config { get; private set; } = new();
 
@@ -63,6 +66,7 @@ public static class AppSession
     public static async Task LogoutAsync()
     {
         CurrentUser = null;
+        Audio.StopAll();
         await Client.DisconnectAsync();
     }
 
@@ -70,10 +74,17 @@ public static class AppSession
     public static async Task ShutdownAsync()
     {
         CurrentUser = null;
-        if (_client is null)
-            return;
-
-        await _client.DisposeAsync();
-        _client = null;
+        try
+        {
+            if (_client is not null)
+            {
+                await _client.DisposeAsync();
+                _client = null;
+            }
+        }
+        finally
+        {
+            Audio.Dispose();
+        }
     }
 }

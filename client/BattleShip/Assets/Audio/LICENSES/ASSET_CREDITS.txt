@@ -1,0 +1,60 @@
+BATTLESHIP AUDIO – SOURCES AND LICENSES
+======================================
+
+Previously confirmed assets
+---------------------------
+1) BGM/bgm_battle.wav
+   “Enemy Ship Approaching” – yd
+   License: CC0
+   Source: https://opengameart.org/content/enemy-ship-approaching
+
+2) SFX/sfx_fire.wav, SFX/sfx_hit.wav
+   “Battle at sea” – Thimras
+   License: CC0
+   Source: https://opengameart.org/content/battle-at-sea
+
+3) SFX/sfx_ui_click.wav, SFX/sfx_timer_tick.wav
+   Kenney – Interface Sounds (click_001, tick_001)
+   License: CC0
+   Source: https://kenney.nl/assets/interface-sounds
+
+Newly confirmed assets from the uploaded archive
+------------------------------------------------
+4) BGM/bgm_lobby.wav
+   “Exploration Theme” – CleytonKauffman
+   License: CC0
+   Source: https://opengameart.org/content/exploration-theme
+
+5) SFX/sfx_ship_place.wav
+   “Closing large metal door-002” – AudioPapkin
+   License: Pixabay Content License
+   Source: https://pixabay.com/sound-effects/film-special-effects-closing-large-metal-door-002-326818/
+   Edit: retained the final 2.000 seconds only.
+
+6) SFX/sfx_invalid.wav
+   “Warning Alarm Loop #1” – Audley_Fergine
+   License: Pixabay Content License
+   Source: https://pixabay.com/sound-effects/film-special-effects-warning-alarm-loop-1-279206/
+   Edit: retained a 1.000-second cue with a 50 ms fade-out.
+
+7) SFX/sfx_sunk.wav
+   “Large Underwater Explosion” – DRAGON-STUDIO
+   License: Pixabay Content License
+   Source: https://pixabay.com/sound-effects/large-underwater-explosion-454253/
+
+8) SFX/sfx_victory.wav
+   “Win Sting (Brass)”
+   License: CC0 (as listed on the source page)
+   Source: https://soundza.com/sound/win-sting-brass
+
+9) SFX/sfx_defeat.wav
+   “Game Over Sting”
+   License: CC0 (as listed on the source page)
+   Source: https://soundza.com/sound/game-over-sting
+
+License references
+------------------
+CC0 1.0 Universal: https://creativecommons.org/publicdomain/zero/1.0/
+Pixabay Content License: https://pixabay.com/service/license-summary/
+
+This credits file records the source/license information used when preparing this pack. Keep it with the distributed project.

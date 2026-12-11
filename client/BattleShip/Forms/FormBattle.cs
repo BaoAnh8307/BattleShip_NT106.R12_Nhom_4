@@ -1,4 +1,5 @@
-using System.Drawing.Drawing2D;
+﻿using System.Drawing.Drawing2D;
+using BattleShip.App;
 using BattleShip.Controls;
 using BattleShip.Network;
 
@@ -134,10 +135,11 @@ public class FormBattle : Form
         _enemyBoard.CellClicked += OnEnemyCellClicked;
         Controls.Add(_enemyBoard);
 
+        // 9. Khung chat trong trận (giữ nguyên ChatPanel của repo hiện tại)
         MatchChat.Bounds = new Rectangle(810, 95, 340, 545);
         Controls.Add(MatchChat);
 
-        // 9. Nhật ký trận đấu (Battle Log)
+        // 10. Nhật ký trận đấu (Battle Log)
         var lblLogTitle = new Label
         {
             Text = "📜 LỊCH SỬ BẮN:",
@@ -158,7 +160,7 @@ public class FormBattle : Form
         };
         Controls.Add(_rtbLog);
 
-        // 10. Nút Đầu hàng & Rời trận
+        // 11. Nút Đầu hàng & Rời trận
         _btnSurrender = new Button
         {
             Text = "🏳 Đầu Hàng",
@@ -170,6 +172,7 @@ public class FormBattle : Form
             Cursor = Cursors.Hand
         };
         _btnSurrender.FlatAppearance.BorderSize = 0;
+        _btnSurrender.Click += (_, _) => { if (!SilentMode) AppSession.Audio.PlaySfx(AudioCue.UiClick); };
         _btnSurrender.Click += OnSurrenderClicked;
         Controls.Add(_btnSurrender);
 
@@ -185,10 +188,10 @@ public class FormBattle : Form
             Enabled = false // Chỉ sáng khi trận đấu kết thúc
         };
         _btnLeave.FlatAppearance.BorderSize = 0;
-        _btnLeave.Click += (s, e) => LeaveRequested?.Invoke();
+        _btnLeave.Click += (s, e) => { if (!SilentMode) AppSession.Audio.PlaySfx(AudioCue.UiClick); LeaveRequested?.Invoke(); };
         Controls.Add(_btnLeave);
 
-        // 11. Timer đếm ngược lượt
+        // 12. Timer đếm ngược lượt
         _turnTimer = new System.Windows.Forms.Timer { Interval = 1000 };
         _turnTimer.Tick += OnTurnTimerTick;
 
@@ -238,6 +241,8 @@ public class FormBattle : Form
         _enemyBoard.Mode = BoardMode.Disabled;
         Theme.ShowProgress(_lblStatus, $"Đang bắn vào tọa độ [{ToCoordString(x, y)}]...");
         AddLog($"[BẠN] Khai hỏa vào tọa độ [{ToCoordString(x, y)}]...", Theme.Text);
+        if (!SilentMode)
+            AppSession.Audio.PlaySfx(AudioCue.Fire);
 
         // Kích hoạt sự kiện để bên Network/Socket gửi gói tin FIRE x y lên server
         FireRequested?.Invoke(x, y);
@@ -271,6 +276,9 @@ public class FormBattle : Form
         {
             _lblTimer.ForeColor = Theme.Error;
         }
+
+        if (IsMyTurn && TurnCountdown is > 0 and <= 10 && !SilentMode)
+            AppSession.Audio.PlaySfx(AudioCue.TimerTick);
 
         if (TurnCountdown <= 0)
         {
@@ -337,11 +345,13 @@ public class FormBattle : Form
                 break;
 
             case ShotResult.Hit:
+                if (!SilentMode) AppSession.Audio.PlaySfx(AudioCue.Hit);
                 AddLog($"[BẠN] Bắn vào [{coord}] -> 💥 TRÚNG TÀU ĐỐI PHƯƠNG!", Theme.Error);
                 Theme.ShowInfo(_lblStatus, $"🔥 BẮN TRÚNG ô [{coord}]!");
                 break;
 
             case ShotResult.Sunk:
+                if (!SilentMode) AppSession.Audio.PlaySfx(AudioCue.Sunk);
                 EnemyRemainingShips = Math.Max(0, EnemyRemainingShips - 1);
                 _lblEnemyFleetStatus.Text = $"Còn: {EnemyRemainingShips}/5 tàu";
                 AddLog($"[BẠN] Bắn vào [{coord}] -> ☠ ĐÃ ĐÁNH CHÌM MỘT TÀU ĐỊCH!", Color.FromArgb(255, 107, 107));
@@ -367,6 +377,8 @@ public class FormBattle : Form
         }
 
         _myBoard.ApplyResult(result);
+        if (!SilentMode)
+            AppSession.Audio.PlaySfx(AudioCue.Fire);
         var coord = ToCoordString(result.X, result.Y);
 
         switch (result.Result)
@@ -376,11 +388,13 @@ public class FormBattle : Form
                 break;
 
             case ShotResult.Hit:
+                if (!SilentMode) AppSession.Audio.PlaySfx(AudioCue.Hit);
                 AddLog($"[ĐỐI THỦ] Bắn vào [{coord}] -> 💥 Tàu của bạn đã bị bắn trúng!", Theme.Error);
                 Theme.ShowError(_lblStatus, $"Cảnh báo! Đối thủ đã bắn trúng tàu tại [{coord}]!");
                 break;
 
             case ShotResult.Sunk:
+                if (!SilentMode) AppSession.Audio.PlaySfx(AudioCue.Sunk);
                 MyRemainingShips = Math.Max(0, MyRemainingShips - 1);
                 _lblMyFleetStatus.Text = $"Còn: {MyRemainingShips}/5 tàu";
                 _lblMyFleetStatus.ForeColor = MyRemainingShips <= 2 ? Theme.Error : Theme.Success;
@@ -410,6 +424,8 @@ public class FormBattle : Form
 
         IsGameOver = true;
         _turnTimer.Stop();
+        if (!SilentMode)
+            AppSession.Audio.PlayResultCue(isWinner);
         _enemyBoard.Mode = BoardMode.Disabled;
         _btnSurrender.Enabled = false;
         _btnLeave.Enabled = true;

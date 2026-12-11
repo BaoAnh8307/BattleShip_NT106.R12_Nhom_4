@@ -1,0 +1,12 @@
+﻿file,codec,sample_rate_hz,channels,bits_per_sample,duration_seconds
+BGM/bgm_battle.wav,pcm_s16le,44100,2,16,41.659
+BGM/bgm_lobby.wav,pcm_s16le,44100,2,16,134.400
+SFX/sfx_defeat.wav,pcm_s16le,44100,2,16,4.800
+SFX/sfx_fire.wav,pcm_s16le,44100,2,16,3.576
+SFX/sfx_hit.wav,pcm_s16le,44100,2,16,3.397
+SFX/sfx_invalid.wav,pcm_s16le,44100,2,16,1.000
+SFX/sfx_ship_place.wav,pcm_s16le,44100,2,16,2.000
+SFX/sfx_sunk.wav,pcm_s16le,44100,2,16,6.024
+SFX/sfx_timer_tick.wav,pcm_s16le,44100,1,16,0.045
+SFX/sfx_ui_click.wav,pcm_s16le,44100,1,16,0.115
+SFX/sfx_victory.wav,pcm_s16le,44100,2,16,2.190
