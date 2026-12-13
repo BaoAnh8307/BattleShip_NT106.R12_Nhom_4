@@ -14,6 +14,8 @@ public static class InputRules
     public const int PasswordMax = 64;
 
     private static readonly Regex UsernamePattern = new("^[A-Za-z0-9_]+$", RegexOptions.Compiled);
+    private static readonly Regex EmailPattern = new(@"^[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}$", RegexOptions.Compiled);
+    private static readonly Regex OtpPattern = new("^[0-9]{6}$", RegexOptions.Compiled);
 
     public static string? ValidateUsername(string? username)
     {
@@ -41,4 +43,27 @@ public static class InputRules
 
     public static string? ValidateConfirm(string? password, string? confirm) =>
         password == confirm ? null : "Mật khẩu nhập lại không khớp.";
+
+    public static string? ValidateEmail(string? email)
+    {
+        if (string.IsNullOrWhiteSpace(email))
+            return "Hãy nhập địa chỉ email.";
+
+        var cleaned = email.Trim();
+        if (cleaned.Length > 255 || !EmailPattern.IsMatch(cleaned))
+            return "Địa chỉ email không đúng định dạng.";
+
+        return null;
+    }
+
+    public static string? ValidateOtp(string? otp)
+    {
+        if (string.IsNullOrWhiteSpace(otp))
+            return "Hãy nhập mã OTP 6 chữ số.";
+
+        if (!OtpPattern.IsMatch(otp.Trim()))
+            return "Mã OTP phải gồm đúng 6 chữ số.";
+
+        return null;
+    }
 }

@@ -92,6 +92,30 @@ public class MockNetworkClientTests
     }
 
     [Fact]
+    public async Task ForgotAndResetPassword_UpdatesPasswordAndAllowsLoginWithNewPassword()
+    {
+        var client = NewClient();
+        await client.ConnectAsync("localhost", 5000);
+        await client.RegisterAsync("khoi02", "oldpass123", "khoi02@gmail.com");
+
+        Assert.Equal(ErrorCodes.EmailTaken, await ErrorCodeOf(() => client.RegisterAsync("other", "123456", "khoi02@gmail.com")));
+        Assert.Equal(ErrorCodes.EmailNotFound, await ErrorCodeOf(() => client.ForgotPasswordAsync("missing@gmail.com")));
+
+        await client.ForgotPasswordAsync("khoi02@gmail.com");
+        string otp = client.LastIssuedMockOtp!;
+        Assert.NotNull(otp);
+
+        string wrongOtp = otp == "000000" ? "111111" : "000000";
+        Assert.Equal(ErrorCodes.InvalidOtp, await ErrorCodeOf(() => client.ResetPasswordAsync("khoi02@gmail.com", wrongOtp, "newpass123")));
+
+        await client.ResetPasswordAsync("khoi02@gmail.com", otp, "newpass123");
+
+        Assert.Equal(ErrorCodes.AuthFailed, await ErrorCodeOf(() => client.LoginAsync("khoi02", "oldpass123")));
+        var login = await client.LoginAsync("khoi02", "newpass123");
+        Assert.Equal("khoi02", login.Username);
+    }
+
+    [Fact]
     public async Task Login_WrongPassword_ThrowsAuthFailed()
     {
         var client = NewClient();

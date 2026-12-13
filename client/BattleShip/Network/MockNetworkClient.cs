@@ -17,16 +17,19 @@ namespace BattleShip.Network;
 public sealed class MockNetworkClient : INetworkClient
 {
     private static readonly Regex UsernameRule = new("^[A-Za-z0-9_]{3,20}$", RegexOptions.Compiled);
+    private static readonly Regex EmailRule = new(@"^[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}$", RegexOptions.Compiled);
+    private static readonly Regex OtpRule = new("^[0-9]{6}$", RegexOptions.Compiled);
 
     private readonly object _gate = new();
     private readonly UiDispatcher _ui;
     private readonly Random _rng;
 
-    private readonly Dictionary<string, (int Id, string Password)> _users = new(StringComparer.Ordinal)
+    private readonly Dictionary<string, (int Id, string Password, string? Email)> _users = new(StringComparer.Ordinal)
     {
-        ["demo"] = (1, "demo123"),
-        ["test"] = (2, "test123"),
+        ["demo"] = (1, "demo123", "demo@battleship.local"),
+        ["test"] = (2, "test123", "test@battleship.local"),
     };
+    private readonly Dictionary<string, (string Otp, DateTimeOffset ExpiresAt, int Attempts)> _mockOtps = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<HistoryEntry> _history = [];
     private readonly Queue<ChatMessage> _lobbyChat = new();
     private long _nextLobbyChatId = 1;
@@ -72,6 +75,9 @@ public sealed class MockNetworkClient : INetworkClient
 
     public string OpponentName { get; set; } = "Bot_Nam";
 
+    /// <summary>Mã OTP gần nhất phát sinh ở chế độ Mock (tiện kiểm thử và demo offline).</summary>
+    public string? LastIssuedMockOtp { get; private set; }
+
     // ----- INetworkClient -----
 
     public SessionState State
@@ -114,7 +120,7 @@ public sealed class MockNetworkClient : INetworkClient
         return Task.CompletedTask;
     }
 
-    public async Task RegisterAsync(string username, string password)
+    public async Task RegisterAsync(string username, string password, string? email = null)
     {
         await BeginAsync();
         lock (_gate)
@@ -125,10 +131,86 @@ public sealed class MockNetworkClient : INetworkClient
                 throw Err(ErrorCodes.InvalidUsername, "Tên đăng nhập gồm 3–20 ký tự: chữ không dấu, số hoặc dấu _");
             if (password.Length is < 6 or > 64)
                 throw Err(ErrorCodes.WeakPassword, "Mật khẩu phải từ 6 đến 64 ký tự");
+
+            string? cleanedEmail = null;
+            if (email is not null)
+            {
+                cleanedEmail = email.Trim().ToLowerInvariant();
+                if (cleanedEmail.Length == 0 || cleanedEmail.Length > 255 || !EmailRule.IsMatch(cleanedEmail))
+                    throw Err(ErrorCodes.InvalidEmail, "Địa chỉ email không đúng định dạng.");
+                if (_users.Values.Any(u => string.Equals(u.Email, cleanedEmail, StringComparison.OrdinalIgnoreCase)))
+                    throw Err(ErrorCodes.EmailTaken, "Email này đã được sử dụng.");
+            }
+
             if (_users.ContainsKey(username))
                 throw Err(ErrorCodes.UsernameTaken, "Tên đăng nhập đã tồn tại");
 
-            _users[username] = (_nextUserId++, password);
+            _users[username] = (_nextUserId++, password, cleanedEmail);
+        }
+    }
+
+    public async Task ForgotPasswordAsync(string email)
+    {
+        await BeginAsync();
+        lock (_gate)
+        {
+            RequireStateLocked(SessionState.Connected);
+            string cleanedEmail = email?.Trim().ToLowerInvariant() ?? string.Empty;
+            if (cleanedEmail.Length == 0 || cleanedEmail.Length > 255 || !EmailRule.IsMatch(cleanedEmail))
+                throw Err(ErrorCodes.InvalidEmail, "Địa chỉ email không đúng định dạng.");
+
+            bool exists = _users.Values.Any(u => string.Equals(u.Email, cleanedEmail, StringComparison.OrdinalIgnoreCase));
+            if (!exists)
+                throw Err(ErrorCodes.EmailNotFound, "Không tìm thấy tài khoản nào sử dụng email này.");
+
+            string otp = _rng.Next(100_000, 1_000_000).ToString();
+            _mockOtps[cleanedEmail] = (otp, DateTimeOffset.UtcNow.AddMinutes(5), 0);
+            LastIssuedMockOtp = otp;
+        }
+    }
+
+    public async Task ResetPasswordAsync(string email, string otp, string newPassword)
+    {
+        await BeginAsync();
+        lock (_gate)
+        {
+            RequireStateLocked(SessionState.Connected);
+            string cleanedEmail = email?.Trim().ToLowerInvariant() ?? string.Empty;
+            if (cleanedEmail.Length == 0 || cleanedEmail.Length > 255 || !EmailRule.IsMatch(cleanedEmail))
+                throw Err(ErrorCodes.InvalidEmail, "Địa chỉ email không đúng định dạng.");
+            string cleanedOtp = otp?.Trim() ?? string.Empty;
+            if (!OtpRule.IsMatch(cleanedOtp))
+                throw Err(ErrorCodes.InvalidOtp, "Mã OTP phải gồm đúng 6 chữ số.");
+            if (newPassword is null || newPassword.Length is < 6 or > 64)
+                throw Err(ErrorCodes.WeakPassword, "Mật khẩu phải từ 6 đến 64 ký tự");
+
+            if (!_mockOtps.TryGetValue(cleanedEmail, out var entry))
+                throw Err(ErrorCodes.InvalidOtp, "Chưa yêu cầu mã OTP hoặc mã đã hết hạn.");
+            if (DateTimeOffset.UtcNow > entry.ExpiresAt)
+            {
+                _mockOtps.Remove(cleanedEmail);
+                throw Err(ErrorCodes.OtpExpired, "Mã OTP đã hết hạn.");
+            }
+            if (!string.Equals(entry.Otp, cleanedOtp, StringComparison.Ordinal))
+            {
+                int attempts = entry.Attempts + 1;
+                if (attempts >= 5)
+                {
+                    _mockOtps.Remove(cleanedEmail);
+                    throw Err(ErrorCodes.OtpLocked, "Bạn đã nhập sai OTP quá 5 lần.");
+                }
+                _mockOtps[cleanedEmail] = (entry.Otp, entry.ExpiresAt, attempts);
+                throw Err(ErrorCodes.InvalidOtp, $"Mã OTP không chính xác (còn {5 - attempts} lần thử).");
+            }
+
+            string? username = _users.FirstOrDefault(kv =>
+                string.Equals(kv.Value.Email, cleanedEmail, StringComparison.OrdinalIgnoreCase)).Key;
+            if (username is null)
+                throw Err(ErrorCodes.EmailNotFound, "Không tìm thấy tài khoản nào sử dụng email này.");
+
+            var existing = _users[username];
+            _users[username] = (existing.Id, newPassword, existing.Email);
+            _mockOtps.Remove(cleanedEmail);
         }
     }
 

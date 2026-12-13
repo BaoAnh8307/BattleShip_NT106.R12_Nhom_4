@@ -9,6 +9,7 @@ namespace BattleShip.Forms;
 public class FormRegister : Form
 {
     private readonly TextBox _username = Theme.Input();
+    private readonly TextBox _email = Theme.Input();
     private readonly TextBox _password = Theme.Input(password: true);
     private readonly TextBox _confirm = Theme.Input(password: true);
     private readonly Button _registerButton = Theme.PrimaryButton("Đăng ký");
@@ -19,7 +20,7 @@ public class FormRegister : Form
     public FormRegister(string initialUsername = "")
     {
         Text = "BattleShip - Đăng ký";
-        Theme.ApplyForm(this, 460, 520);
+        Theme.ApplyForm(this, 460, 595);
         StartPosition = FormStartPosition.CenterParent;
         KeyPreview = true;
 
@@ -29,6 +30,8 @@ public class FormRegister : Form
         column.Controls.Add(Theme.Heading("ĐĂNG KÝ TÀI KHOẢN", 20f));
         column.Controls.Add(Theme.FieldLabel("Tên đăng nhập"));
         column.Controls.Add(_username);
+        column.Controls.Add(Theme.FieldLabel("Email (dùng khi quên mật khẩu)"));
+        column.Controls.Add(_email);
         column.Controls.Add(Theme.FieldLabel("Mật khẩu"));
         column.Controls.Add(_password);
         column.Controls.Add(Theme.FieldLabel("Nhập lại mật khẩu"));
@@ -63,7 +66,9 @@ public class FormRegister : Form
             return;
 
         var username = _username.Text.Trim();
+        var email = _email.Text.Trim();
         var error = InputRules.ValidateUsername(username)
+                    ?? InputRules.ValidateEmail(email)
                     ?? InputRules.ValidatePassword(_password.Text)
                     ?? InputRules.ValidateConfirm(_password.Text, _confirm.Text);
         if (error is not null)
@@ -78,7 +83,7 @@ public class FormRegister : Form
         {
             await AppSession.EnsureConnectedAsync();
             Theme.ShowProgress(_status, "Đang đăng ký...");
-            await AppSession.Client.RegisterAsync(username, _password.Text);
+            await AppSession.Client.RegisterAsync(username, _password.Text, email);
             RegisteredUsername = username;
             DialogResult = DialogResult.OK;
         }
@@ -104,6 +109,7 @@ public class FormRegister : Form
         _busy = busy;
         _registerButton.Enabled = !busy;
         _username.Enabled = !busy;
+        _email.Enabled = !busy;
         _password.Enabled = !busy;
         _confirm.Enabled = !busy;
     }

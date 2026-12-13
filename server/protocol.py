@@ -8,6 +8,8 @@ from typing import Any
 PROTOCOL_VERSION = 1
 MAX_LINE_BYTES = 64 * 1024
 USERNAME_RE = re.compile(r"[A-Za-z0-9_]{3,20}\Z")
+EMAIL_RE = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\Z")
+OTP_RE = re.compile(r"^[0-9]{6}\Z")
 
 
 class ProtocolError(Exception):
@@ -72,3 +74,36 @@ def require_credentials(data: dict[str, Any], *, register: bool = False) -> tupl
         if not 6 <= len(password) <= 64:
             raise ProtocolError("WEAK_PASSWORD", "Password phải có 6–64 ký tự")
     return username, password
+
+
+def parse_optional_email(data: dict[str, Any]) -> str | None:
+    email = data.get("email")
+    if email is None:
+        return None
+    if type(email) is not str:
+        raise ProtocolError("INVALID_EMAIL", "Email không hợp lệ")
+    cleaned = email.strip().lower()
+    if len(cleaned) > 255 or not EMAIL_RE.fullmatch(cleaned):
+        raise ProtocolError("INVALID_EMAIL", "Định dạng email không hợp lệ")
+    return cleaned
+
+
+def require_email(data: dict[str, Any]) -> str:
+    email = data.get("email")
+    if type(email) is not str:
+        raise ProtocolError("INVALID_EMAIL", "Thiếu hoặc sai định dạng email")
+    cleaned = email.strip().lower()
+    if len(cleaned) > 255 or not EMAIL_RE.fullmatch(cleaned):
+        raise ProtocolError("INVALID_EMAIL", "Định dạng email không hợp lệ")
+    return cleaned
+
+
+def require_otp_reset(data: dict[str, Any]) -> tuple[str, str, str]:
+    email = require_email(data)
+    otp = data.get("otp")
+    new_password = data.get("new_password")
+    if type(otp) is not str or not OTP_RE.fullmatch(otp.strip()):
+        raise ProtocolError("INVALID_OTP", "Mã OTP phải gồm đúng 6 chữ số")
+    if type(new_password) is not str or not 6 <= len(new_password) <= 64:
+        raise ProtocolError("WEAK_PASSWORD", "Mật khẩu mới phải có 6–64 ký tự")
+    return email, otp.strip(), new_password

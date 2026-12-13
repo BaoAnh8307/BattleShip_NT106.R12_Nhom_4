@@ -11,11 +11,12 @@ import socket
 from collections import deque
 from dataclasses import dataclass, field
 from threading import Lock
-from typing import Any
+from typing import Any, Callable
 from uuid import uuid4
 
 from logic import GameSession, LogicError
 from .chat_filter import moderate_chat
+from .otp_service import OtpResetStore, SmtpConfig, send_otp_via_gmail_smtp
 from .protocol import ProtocolError, encode_message, event
 
 log = logging.getLogger("battleship.server.sessions")
@@ -73,7 +74,12 @@ class Room:
 
 
 class SessionManager:
-    def __init__(self, db: Any):
+    def __init__(
+        self,
+        db: Any,
+        otp_mailer: Callable[[str, str, str], None] | None = None,
+        otp_clock: Callable[[], float] | None = None,
+    ):
         self.db = db  # Module database.database hoặc fake DB dùng khi test.
         self._lock = Lock()
         self._sessions: dict[str, ClientSession] = {}
@@ -83,6 +89,12 @@ class SessionManager:
         self._matches: dict[str, Match] = {}
         self._lobby_chat: deque[dict[str, Any]] = deque(maxlen=50)
         self._next_lobby_chat_id = 1
+        self._otp_store = OtpResetStore(clock=otp_clock)
+        self._otp_mailer = otp_mailer or (
+            lambda email, username, otp: send_otp_via_gmail_smtp(
+                SmtpConfig.from_env(), email, username, otp
+            )
+        )
 
     def register(self, client: ClientSession) -> None:
         with self._lock:
@@ -97,6 +109,30 @@ class SessionManager:
         if match is None or client.user_id not in match.game.players:
             raise ProtocolError("BAD_STATE", "Không tìm thấy trận đang chơi")
         return match
+
+    def register_account(self, username: str, password: str, email: str | None = None) -> int:
+        if email is None:
+            return self.db.register(username, password)
+        return self.db.register(username, password, email)
+
+    def forgot_password(self, client: ClientSession, email: str) -> None:
+        with self._lock:
+            self._require_state(client, "CONNECTED")
+        account = self.db.get_user_by_email(email)
+        if account is None:
+            raise ProtocolError("EMAIL_NOT_FOUND", "Không tìm thấy tài khoản nào sử dụng email này.")
+        otp_code = self._otp_store.issue_otp(email)
+        try:
+            self._otp_mailer(account["email"], account["username"], otp_code)
+        except Exception:
+            self._otp_store.clear_otp(email)
+            raise
+
+    def reset_password(self, client: ClientSession, email: str, otp: str, new_password: str) -> None:
+        with self._lock:
+            self._require_state(client, "CONNECTED")
+        self._otp_store.verify_otp(email, otp)
+        self.db.reset_password_by_email(email, new_password)
 
     def login(self, client: ClientSession, username: str, password: str) -> dict[str, Any]:
         with self._lock:

@@ -3,7 +3,15 @@ from __future__ import annotations
 
 from typing import Any
 
-from .protocol import ProtocolError, event, require_credentials, require_version
+from .protocol import (
+    ProtocolError,
+    event,
+    parse_optional_email,
+    require_credentials,
+    require_email,
+    require_otp_reset,
+    require_version,
+)
 from .session_manager import ClientSession, Notification, SessionManager
 
 ROOM_STATES = {
@@ -15,7 +23,8 @@ ROOM_STATES = {
 
 CLIENT_TYPES = {
     *ROOM_STATES,
-    "REGISTER", "LOGIN", "FIND_MATCH", "PLACE_SHIPS", "READY", "FIRE", "SURRENDER",
+    "REGISTER", "LOGIN", "FORGOT_PASSWORD", "RESET_PASSWORD",
+    "FIND_MATCH", "PLACE_SHIPS", "READY", "FIRE", "SURRENDER",
     "GET_STATS", "GET_HISTORY", "PING",
     "GET_LOBBY_CHAT", "SEND_LOBBY_CHAT", "SEND_MATCH_CHAT",
 }
@@ -24,6 +33,8 @@ ALLOWED_STATES = {
     **ROOM_STATES,
     "REGISTER": ("CONNECTED",),
     "LOGIN": ("CONNECTED",),
+    "FORGOT_PASSWORD": ("CONNECTED",),
+    "RESET_PASSWORD": ("CONNECTED",),
     "FIND_MATCH": ("AUTHED",),
     "PLACE_SHIPS": ("PLACING",),
     "READY": ("PLACING",),
@@ -56,7 +67,18 @@ def dispatch(client: ClientSession, message: dict[str, Any], manager: SessionMan
     if kind == "REGISTER":
         require_version(data)
         username, password = require_credentials(data, register=True)
-        manager.db.register(username, password)
+        email = parse_optional_email(data)
+        manager.register_account(username, password, email)
+        return [(client, event("ACK", ref=seq))]
+    if kind == "FORGOT_PASSWORD":
+        require_version(data)
+        email = require_email(data)
+        manager.forgot_password(client, email)
+        return [(client, event("ACK", ref=seq))]
+    if kind == "RESET_PASSWORD":
+        require_version(data)
+        email, otp, new_password = require_otp_reset(data)
+        manager.reset_password(client, email, otp, new_password)
         return [(client, event("ACK", ref=seq))]
     if kind == "LOGIN":
         require_version(data)

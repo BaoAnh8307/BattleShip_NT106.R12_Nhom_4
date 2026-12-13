@@ -160,6 +160,8 @@ Chuyển trạng thái:
 | Hướng | `type` | Mục đích | Trạng thái |
 |---|---|---|---|
 | C→S | `REGISTER` | Đăng ký | `CONNECTED` |
+| C→S | `FORGOT_PASSWORD` | Gửi mã OTP khôi phục mật khẩu qua Gmail SMTP | `CONNECTED` |
+| C→S | `RESET_PASSWORD` | Xác thực OTP và đặt lại mật khẩu mới | `CONNECTED` |
 | C→S | `LOGIN` | Đăng nhập | `CONNECTED` |
 | C→S | `FIND_MATCH` | Vào hàng đợi | `AUTHED` |
 | C→S | `PLACE_SHIPS` | Gửi vị trí tàu | `PLACING` |
@@ -187,16 +189,35 @@ Chuyển trạng thái:
 #### `REGISTER` (C→S)
 
 ```json
-{"type":"REGISTER","seq":1,"data":{"username":"khoi01","password":"matkhau123","version":1}}
+{"type":"REGISTER","seq":1,"data":{"username":"khoi01","password":"matkhau123","email":"khoi01@gmail.com","version":1}}
 ```
 
 | Trường | Quy tắc |
 |---|---|
 | `username` | 3–20 ký tự, chỉ gồm chữ không dấu, số, `_` |
 | `password` | 6–64 ký tự |
+| `email` | Không bắt buộc ở mức wire để tương thích client cũ; nếu gửi phải đúng định dạng email (≤ 255 ký tự) |
 | `version` | Phải bằng `PROTOCOL_VERSION` |
 
-Thành công: `ACK`. Lỗi: `USERNAME_TAKEN`, `INVALID_USERNAME`, `WEAK_PASSWORD`, `UNSUPPORTED_VERSION`, `INVALID_PARAMS`. Đăng ký xong vẫn ở `CONNECTED`, client phải `LOGIN` riêng.
+Thành công: `ACK`. Lỗi: `USERNAME_TAKEN`, `EMAIL_TAKEN`, `INVALID_USERNAME`, `INVALID_EMAIL`, `WEAK_PASSWORD`, `UNSUPPORTED_VERSION`, `INVALID_PARAMS`. Đăng ký xong vẫn ở `CONNECTED`, client phải `LOGIN` riêng.
+
+#### `FORGOT_PASSWORD` (C→S)
+
+```json
+{"type":"FORGOT_PASSWORD","seq":2,"data":{"email":"khoi01@gmail.com","version":1}}
+```
+
+Server tìm tài khoản theo `email`, sinh mã OTP 6 chữ số (hiệu lực 5 phút, cooldown gửi lại 30 giây) và gửi qua Gmail SMTP.
+Thành công: `ACK`. Lỗi: `INVALID_EMAIL`, `EMAIL_NOT_FOUND`, `OTP_COOLDOWN`, `UNSUPPORTED_VERSION`, `SERVER_ERROR`.
+
+#### `RESET_PASSWORD` (C→S)
+
+```json
+{"type":"RESET_PASSWORD","seq":3,"data":{"email":"khoi01@gmail.com","otp":"123456","new_password":"matkhaumoi123","version":1}}
+```
+
+Server kiểm tra OTP (tối đa 5 lần sai, dùng 1 lần) và cập nhật mật khẩu mới (salt + PBKDF2 mới) trong DB.
+Thành công: `ACK`. Lỗi: `INVALID_EMAIL`, `INVALID_OTP`, `OTP_EXPIRED`, `OTP_LOCKED`, `WEAK_PASSWORD`, `EMAIL_NOT_FOUND`, `UNSUPPORTED_VERSION`.
 
 #### `LOGIN` (C→S) và `LOGIN_OK` (S→C)
 
@@ -384,7 +405,14 @@ Dùng cho lệnh thành công mà không có dữ liệu trả về: `REGISTER`,
 | `AUTH_FAILED` | Sai tên đăng nhập hoặc mật khẩu |
 | `ALREADY_LOGGED_IN` | Tài khoản đang đăng nhập ở nơi khác |
 | `USERNAME_TAKEN` | Tên đã tồn tại khi đăng ký |
+| `EMAIL_TAKEN` | Email đã được sử dụng cho tài khoản khác |
 | `INVALID_USERNAME` | Tên không đúng quy tắc (mục 5.2) |
+| `INVALID_EMAIL` | Định dạng email không hợp lệ |
+| `EMAIL_NOT_FOUND` | Không tìm thấy tài khoản với email này |
+| `INVALID_OTP` | Mã OTP không chính xác hoặc chưa được yêu cầu |
+| `OTP_EXPIRED` | Mã OTP đã hết hạn |
+| `OTP_LOCKED` | Nhập sai OTP quá số lần cho phép |
+| `OTP_COOLDOWN` | Gửi lại OTP quá nhanh trước khi hết cooldown |
 | `WEAK_PASSWORD` | Mật khẩu không đúng quy tắc (mục 5.2) |
 | `INVALID_SHIPS` | Vị trí tàu không hợp lệ (mục 3.3) |
 | `NOT_PLACED` | `READY` khi chưa đặt tàu hợp lệ |

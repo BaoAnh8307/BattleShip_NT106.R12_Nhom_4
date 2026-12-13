@@ -67,6 +67,34 @@ public class InputRulesTests
         Assert.NotNull(InputRules.ValidateConfirm("abcdef", "abcdeg"));
         Assert.NotNull(InputRules.ValidateConfirm("abcdef", ""));
     }
+
+    [Fact]
+    public void ValidateEmail_AcceptsValidAddresses()
+    {
+        Assert.Null(InputRules.ValidateEmail("khoi01@gmail.com"));
+        Assert.Null(InputRules.ValidateEmail("  bao.anh+nt106@uit.edu.vn  "));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("khong-co-a-cong")]
+    [InlineData("user@nodot")]
+    public void ValidateEmail_RejectsBadAddresses(string? email)
+    {
+        Assert.NotNull(InputRules.ValidateEmail(email));
+    }
+
+    [Fact]
+    public void ValidateOtp_AcceptsSixDigitsOnly()
+    {
+        Assert.Null(InputRules.ValidateOtp("123456"));
+        Assert.Null(InputRules.ValidateOtp(" 000999 "));
+        Assert.NotNull(InputRules.ValidateOtp("12345"));
+        Assert.NotNull(InputRules.ValidateOtp("12a456"));
+        Assert.NotNull(InputRules.ValidateOtp(""));
+    }
 }
 
 public class ErrorTextsTests
@@ -331,6 +359,62 @@ public class AppSessionTests
         {
             await AppSession.ShutdownAsync();
         }
+    }
+
+    [Fact]
+    public async Task RealClient_ForgotAndResetPasswordRoundTrip_WithLoopbackServer()
+    {
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+
+        var requests = new List<string>();
+        var serverTask = Task.Run(async () =>
+        {
+            using var socket = await listener.AcceptTcpClientAsync();
+            using var stream = socket.GetStream();
+            var utf8 = new UTF8Encoding(false);
+            using var reader = new StreamReader(stream, utf8);
+
+            for (int i = 1; i <= 2; i++)
+            {
+                var line = await reader.ReadLineAsync();
+                requests.Add(line!);
+                using var req = JsonDocument.Parse(line!);
+                int seq = req.RootElement.GetProperty("seq").GetInt32();
+                string reply = $"{{\"type\":\"ACK\",\"seq\":{i},\"ref\":{seq},\"data\":{{}}}}\n";
+                await stream.WriteAsync(utf8.GetBytes(reply));
+                await stream.FlushAsync();
+            }
+
+            // Đợi client nhận xong ACK rồi đóng kết nối trước để tránh ngắt socket giữa lúc đọc.
+            await reader.ReadLineAsync();
+        });
+
+        try
+        {
+            AppSession.Start(new AppConfig { UseMock = false, ServerHost = "127.0.0.1", ServerPort = port });
+            await AppSession.EnsureConnectedAsync();
+
+            await AppSession.Client.ForgotPasswordAsync("Khoi01@gmail.com");
+            await AppSession.Client.ResetPasswordAsync("Khoi01@gmail.com", "654321", "newpass123");
+        }
+        finally
+        {
+            await AppSession.ShutdownAsync();
+        }
+
+        await serverTask.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Equal(2, requests.Count);
+        using var req1 = JsonDocument.Parse(requests[0]);
+        Assert.Equal("FORGOT_PASSWORD", req1.RootElement.GetProperty("type").GetString());
+        Assert.Equal("khoi01@gmail.com", req1.RootElement.GetProperty("data").GetProperty("email").GetString());
+
+        using var req2 = JsonDocument.Parse(requests[1]);
+        Assert.Equal("RESET_PASSWORD", req2.RootElement.GetProperty("type").GetString());
+        Assert.Equal("654321", req2.RootElement.GetProperty("data").GetProperty("otp").GetString());
+        Assert.Equal("newpass123", req2.RootElement.GetProperty("data").GetProperty("new_password").GetString());
     }
 
     /// <summary>Lấy một cổng vừa được hệ điều hành cấp rồi đóng ngay, tức là chắc chắn không ai lắng nghe.</summary>
