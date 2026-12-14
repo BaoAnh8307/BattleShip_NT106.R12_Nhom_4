@@ -28,7 +28,7 @@ public class FormForgotPassword : Form
     public FormForgotPassword()
     {
         Text = "BattleShip - Quên mật khẩu";
-        Theme.ApplyForm(this, 460, 675);
+        Theme.ApplyForm(this, 480, 730);
         StartPosition = FormStartPosition.CenterParent;
         KeyPreview = true;
 

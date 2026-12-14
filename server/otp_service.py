@@ -10,10 +10,29 @@ import ssl
 import time
 from dataclasses import dataclass
 from email.message import EmailMessage
+from pathlib import Path
 from threading import Lock
 from typing import Callable
 
 from .protocol import ProtocolError
+
+
+def _read_dotenv() -> dict[str, str]:
+    """Read key=value pairs from repo-root .env if present (no external dependency)."""
+    env_path = Path(__file__).resolve().parent.parent / ".env"
+    if not env_path.is_file():
+        return {}
+    values: dict[str, str] = {}
+    for raw_line in env_path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, val = line.split("=", 1)
+        key = key.strip()
+        val = val.strip().strip('"').strip("'")
+        if key:
+            values[key] = val
+    return values
 
 
 @dataclass(frozen=True)
@@ -22,23 +41,35 @@ class SmtpConfig:
     port: int = 587
     user: str = ""
     password: str = ""
+    sender: str = ""
 
     @property
     def is_configured(self) -> bool:
         return bool(self.host and self.user and self.password)
 
+    @property
+    def from_address(self) -> str:
+        return self.sender or self.user
+
     @classmethod
     def from_env(cls) -> "SmtpConfig":
-        port_raw = os.getenv("BATTLESHIP_SMTP_PORT", "587")
+        dotenv = _read_dotenv()
+
+        def get(name: str, default: str = "") -> str:
+            return os.getenv(name) if name in os.environ else dotenv.get(name, default)
+
+        port_raw = get("BATTLESHIP_SMTP_PORT", "587")
         try:
             port = int(port_raw)
         except ValueError:
             port = 587
+        user = get("BATTLESHIP_SMTP_USER", "").strip()
         return cls(
-            host=os.getenv("BATTLESHIP_SMTP_HOST", "smtp.gmail.com").strip(),
+            host=get("BATTLESHIP_SMTP_HOST", "smtp.gmail.com").strip(),
             port=port,
-            user=os.getenv("BATTLESHIP_SMTP_USER", "").strip(),
-            password=os.getenv("BATTLESHIP_SMTP_PASS", "").strip(),
+            user=user,
+            password=get("BATTLESHIP_SMTP_PASS", "").strip(),
+            sender=get("BATTLESHIP_SMTP_FROM", "").strip() or user,
         )
 
 
@@ -58,7 +89,7 @@ def send_otp_via_gmail_smtp(
 
     msg = EmailMessage()
     msg["Subject"] = "[BattleShip NT106] Mã OTP đặt lại mật khẩu"
-    msg["From"] = f"BattleShip NT106 <{smtp_config.user}>"
+    msg["From"] = f"BattleShip NT106 <{smtp_config.from_address}>"
     msg["To"] = recipient_email
     msg.set_content(
         f"Xin chào {username},\n\n"

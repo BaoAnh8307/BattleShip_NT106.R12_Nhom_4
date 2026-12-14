@@ -34,7 +34,8 @@ internal static class Theme
         Dock = DockStyle.Fill,
         FlowDirection = FlowDirection.TopDown,
         WrapContents = false,
-        Padding = new Padding(40, 28, 40, 16),
+        AutoScroll = true,
+        Padding = new Padding(40, 24, 40, 16),
         BackColor = Background,
     };
 
@@ -43,21 +44,21 @@ internal static class Theme
         Text = text,
         Font = new Font("Segoe UI", size, FontStyle.Bold),
         ForeColor = Accent,
-        AutoSize = false,
-        Width = ContentWidth,
-        Height = 56,
+        AutoSize = true,
+        MinimumSize = new Size(ContentWidth, 52),
+        MaximumSize = new Size(ContentWidth, 0),
         TextAlign = ContentAlignment.MiddleCenter,
-        Margin = new Padding(0, 0, 0, 14),
+        Margin = new Padding(0, 0, 0, 12),
     };
 
     public static Label FieldLabel(string text) => new()
     {
         Text = text,
         ForeColor = Muted,
-        AutoSize = false,
-        Width = ContentWidth,
-        Height = 22,
-        Margin = new Padding(0, 0, 0, 2),
+        AutoSize = true,
+        MinimumSize = new Size(ContentWidth, 24),
+        MaximumSize = new Size(ContentWidth, 0),
+        Margin = new Padding(0, 0, 0, 4),
     };
 
     public static TextBox Input(bool password = false) => new()
@@ -93,9 +94,9 @@ internal static class Theme
     public static LinkLabel Link(string text) => new()
     {
         Text = text,
-        AutoSize = false,
-        Width = ContentWidth,
-        Height = 26,
+        AutoSize = true,
+        MinimumSize = new Size(ContentWidth, 28),
+        MaximumSize = new Size(ContentWidth, 0),
         TextAlign = ContentAlignment.MiddleCenter,
         LinkColor = Accent,
         ActiveLinkColor = AccentHover,
@@ -104,12 +105,12 @@ internal static class Theme
 
     public static Label Status() => new()
     {
-        AutoSize = false,
-        Width = ContentWidth,
-        Height = 44,
+        AutoSize = true,
+        MinimumSize = new Size(ContentWidth, 40),
+        MaximumSize = new Size(ContentWidth, 0),
         TextAlign = ContentAlignment.MiddleCenter,
         ForeColor = Muted,
-        Margin = new Padding(0),
+        Margin = new Padding(0, 4, 0, 0),
     };
 
     public static void ShowError(Label status, string message)
