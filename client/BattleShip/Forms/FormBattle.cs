@@ -55,7 +55,8 @@ public class FormBattle : Form
         string opponentName = "Đối thủ")
     {
         // 1. Áp dụng chuẩn Theme chung
-        Theme.ApplyForm(this, 1180, 680);
+        Theme.ApplyForm(this, 1080, 680);
+        Theme.FitToWorkingArea(this);
         Text = $"BattleShip - Trận chiến giữa [{playerName}] và [{opponentName}]";
 
         // 2. Tiêu đề
@@ -104,17 +105,17 @@ public class FormBattle : Form
         Controls.Add(_lblTimer);
 
         // 5. Thẻ người chơi bên trái (Bạn)
-        var myHeaderPanel = CreatePlayerHeader(30, 95, 360, playerName, isMe: true, out _lblMyPlayerName, out _lblMyFleetStatus);
+        var myHeaderPanel = CreatePlayerHeader(20, 95, 320, playerName, isMe: true, out _lblMyPlayerName, out _lblMyFleetStatus);
         Controls.Add(myHeaderPanel);
 
         // 6. Thẻ người chơi bên phải (Đối thủ)
-        var enemyHeaderPanel = CreatePlayerHeader(420, 95, 360, opponentName, isMe: false, out _lblEnemyPlayerName, out _lblEnemyFleetStatus);
+        var enemyHeaderPanel = CreatePlayerHeader(360, 95, 320, opponentName, isMe: false, out _lblEnemyPlayerName, out _lblEnemyFleetStatus);
         Controls.Add(enemyHeaderPanel);
 
         // 7. Bàn cờ của mình (My Board)
         _myBoard = new BoardPanel
         {
-            Bounds = new Rectangle(30, 145, 360, 360),
+            Bounds = new Rectangle(20, 145, 320, 360),
             ShowShips = true,           // Luôn thấy tàu của mình
             ShowCoordinates = true,     // Hiện tọa độ 0..9
             Mode = BoardMode.Disabled,  // Không cho tự click bắn lên bàn mình
@@ -126,7 +127,7 @@ public class FormBattle : Form
         // 8. Bàn cờ đối thủ / Bảng ngắm bắn (Enemy Board)
         _enemyBoard = new BoardPanel
         {
-            Bounds = new Rectangle(420, 145, 360, 360),
+            Bounds = new Rectangle(360, 145, 320, 360),
             ShowShips = false,          // Ẩn tàu đối thủ
             ShowCoordinates = true,     // Hiện tọa độ 0..9
             Mode = BoardMode.Disabled,  // Chưa tới lượt thì khóa
@@ -136,7 +137,7 @@ public class FormBattle : Form
         Controls.Add(_enemyBoard);
 
         // 9. Khung chat trong trận (giữ nguyên ChatPanel của repo hiện tại)
-        MatchChat.Bounds = new Rectangle(810, 95, 340, 545);
+        MatchChat.Bounds = new Rectangle(700, 95, 350, 545);
         Controls.Add(MatchChat);
 
         // 10. Nhật ký trận đấu (Battle Log)
@@ -145,13 +146,13 @@ public class FormBattle : Form
             Text = "📜 LỊCH SỬ BẮN:",
             Font = new Font("Segoe UI", 10f, FontStyle.Bold),
             ForeColor = Theme.Muted,
-            Bounds = new Rectangle(30, 515, 200, 20)
+            Bounds = new Rectangle(20, 515, 200, 20)
         };
         Controls.Add(lblLogTitle);
 
         _rtbLog = new RichTextBox
         {
-            Bounds = new Rectangle(30, 540, 550, 100),
+            Bounds = new Rectangle(20, 540, 470, 100),
             BackColor = Theme.Field,
             ForeColor = Theme.Text,
             BorderStyle = BorderStyle.None,
@@ -164,7 +165,7 @@ public class FormBattle : Form
         _btnSurrender = new Button
         {
             Text = "🏳 Đầu Hàng",
-            Bounds = new Rectangle(600, 540, 180, 44),
+            Bounds = new Rectangle(510, 540, 170, 44),
             FlatStyle = FlatStyle.Flat,
             BackColor = Color.FromArgb(160, 45, 55),
             ForeColor = Color.White,
@@ -179,7 +180,7 @@ public class FormBattle : Form
         _btnLeave = new Button
         {
             Text = "🚪 Rời Trận",
-            Bounds = new Rectangle(600, 596, 180, 44),
+            Bounds = new Rectangle(510, 596, 170, 44),
             FlatStyle = FlatStyle.Flat,
             BackColor = Color.FromArgb(60, 75, 95),
             ForeColor = Color.White,
@@ -213,7 +214,8 @@ public class FormBattle : Form
             Text = isMe ? $"🛡 BẠN: {name}" : $"🎯 ĐỐI THỦ: {name}",
             Font = new Font("Segoe UI", 11f, FontStyle.Bold),
             ForeColor = isMe ? Theme.Accent : Theme.Error,
-            Bounds = new Rectangle(10, 10, 230, 24),
+            Bounds = new Rectangle(10, 10, width - 120, 24),
+            AutoEllipsis = true,
             TextAlign = ContentAlignment.MiddleLeft
         };
         panel.Controls.Add(lblName);
@@ -223,7 +225,7 @@ public class FormBattle : Form
             Text = "Còn: 5/5 tàu",
             Font = new Font("Segoe UI", 10.5f, FontStyle.Bold),
             ForeColor = Theme.Success,
-            Bounds = new Rectangle(240, 10, width - 250, 24),
+            Bounds = new Rectangle(width - 110, 10, 100, 24),
             TextAlign = ContentAlignment.MiddleRight
         };
         panel.Controls.Add(lblFleetStatus);

@@ -31,14 +31,16 @@ internal sealed class ChatPanel : UserControl
         _historyLimit = historyLimit;
         BackColor = Theme.Background;
         var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 4 };
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 34));
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 40));
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         var heading = Theme.Heading(title, 14);
-        heading.Dock = DockStyle.Fill;
+        heading.AutoSize = true;
+        heading.Anchor = AnchorStyles.Left;
         heading.TextAlign = ContentAlignment.MiddleLeft;
-        heading.Margin = Padding.Empty;
+        heading.Margin = new Padding(0, 0, 0, 8);
 
         var composer = new TableLayoutPanel
         {
@@ -48,12 +50,15 @@ internal sealed class ChatPanel : UserControl
             Margin = Padding.Empty
         };
         composer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        composer.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 76));
+        composer.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 82));
+        composer.Size = Size.Empty;
         _input.MaxLength = ChatMessage.MaxLength;
         _input.PlaceholderText = "Nhập tin nhắn…";
+        _input.Width = 0;
         _input.Anchor = AnchorStyles.Left | AnchorStyles.Right;
         _input.Margin = new Padding(0, 0, 8, 0);
         _send.Dock = DockStyle.Fill;
+        _send.Size = Size.Empty;
         _send.Margin = new Padding(0, 1, 0, 1);
         composer.Controls.Add(_input, 0, 0);
         composer.Controls.Add(_send, 1, 0);
@@ -62,6 +67,8 @@ internal sealed class ChatPanel : UserControl
         _error.AutoSize = true;
         _error.Dock = DockStyle.Top;
         _error.TextAlign = ContentAlignment.MiddleLeft;
+        layout.SizeChanged += (_, _) =>
+            _error.MaximumSize = new Size(Math.Max(1, layout.ClientSize.Width), 0);
         layout.Controls.Add(heading, 0, 0);
         layout.Controls.Add(_transcript, 0, 1);
         layout.Controls.Add(composer, 0, 2);

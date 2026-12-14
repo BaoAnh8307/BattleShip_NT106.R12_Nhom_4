@@ -22,6 +22,7 @@ public sealed class FormLobby : Form
         _createStats = createStats;
         Text = "BattleShip - Sảnh";
         Theme.ApplyForm(this, 980, 478);
+        Theme.FitToWorkingArea(this);
 
         var layout = new TableLayoutPanel
         {
@@ -44,13 +45,16 @@ public sealed class FormLobby : Form
             RowCount = 1
         };
         header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 116));
+        header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 148));
+        header.Size = Size.Empty;
 
         var greeting = Theme.FieldLabel($"Xin chào, {AppSession.CurrentUser?.Username}");
         greeting.ForeColor = Theme.Text;
         greeting.Dock = DockStyle.Fill;
+        greeting.Width = 0;
         greeting.TextAlign = ContentAlignment.MiddleLeft;
         _logout.Dock = DockStyle.Fill;
+        _logout.Width = 0;
         _logout.Margin = new Padding(2);
 
         header.Controls.Add(greeting, 0, 0);
@@ -71,6 +75,7 @@ public sealed class FormLobby : Form
         _create.Size = _find.Size = new Size(250, 58);
         _create.Anchor = _find.Anchor = AnchorStyles.None;
         _status.Dock = DockStyle.Fill;
+        _status.Width = 0;
         _stats.Width = 220;
         _stats.Anchor = AnchorStyles.None;
         actions.Controls.Add(_create, 0, 0);
@@ -79,6 +84,7 @@ public sealed class FormLobby : Form
         actions.Controls.Add(_stats, 0, 3);
 
         _chat.Dock = DockStyle.Fill;
+        _chat.Size = Size.Empty;
         _chat.Margin = new Padding(12, 16, 2, 0);
         _chat.SendAsync = _client.SendLobbyChatAsync;
 

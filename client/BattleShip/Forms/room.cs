@@ -29,33 +29,76 @@ public sealed class FormRoom : Form
         _host = host;
         Text = "BattleShip - Phòng chờ";
         Theme.ApplyForm(this, 800, 458);
+        Theme.FitToWorkingArea(this);
+
+        var layout = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            Padding = new Padding(24, 12, 24, 24),
+            ColumnCount = 1,
+            RowCount = 5
+        };
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 56));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 64));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 148));
+        layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 52));
+
         var title = Theme.Heading("Phòng chờ", 21);
         title.TextAlign = ContentAlignment.MiddleLeft;
-        title.SetBounds(24, 12, 550, 52);
+        title.Size = Size.Empty;
+        title.Dock = DockStyle.Fill;
+        title.Margin = Padding.Empty;
+
+        var roomHeader = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 3,
+            RowCount = 1,
+            Size = Size.Empty,
+            Margin = Padding.Empty
+        };
+        roomHeader.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 200));
+        roomHeader.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 140));
+        roomHeader.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         var code = Theme.FieldLabel($"Mã phòng    {room.Code}");
         code.ForeColor = Theme.Text;
-        code.SetBounds(24, 85, 210, 34);
+        code.Size = Size.Empty;
+        code.Dock = DockStyle.Fill;
+        code.TextAlign = ContentAlignment.MiddleLeft;
+        code.AutoEllipsis = true;
         var copy = Theme.PrimaryButton("Sao chép");
-        copy.SetBounds(236, 77, 116, 40);
-        _lock.SetBounds(620, 86, 140, 34);
+        copy.Size = new Size(125, 40);
+        copy.Anchor = AnchorStyles.Left;
+        copy.Margin = Padding.Empty;
+        _lock.Anchor = AnchorStyles.Right;
         _lock.Visible = host;
         _lock.AutoCheck = false;
+        roomHeader.Controls.Add(code, 0, 0);
+        roomHeader.Controls.Add(copy, 1, 0);
+        roomHeader.Controls.Add(_lock, 2, 0);
 
         var seats = new TableLayoutPanel
         {
             ColumnCount = 3,
             RowCount = 3,
             BackColor = Theme.Field,
-            Padding = new Padding(12, 4, 12, 4)
+            Padding = new Padding(12, 4, 12, 4),
+            Dock = DockStyle.Fill,
+            Size = Size.Empty,
+            Margin = Padding.Empty
         };
-        seats.SetBounds(24, 145, 752, 148);
         foreach (var width in new[] { 45f, 25f, 30f })
             seats.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, width));
         for (int i = 0; i < 3; i++) seats.RowStyles.Add(new RowStyle(SizeType.Percent, 33.33f));
         void Cell(Label label, int col, int row)
         {
+            label.Size = Size.Empty;
+            label.Margin = new Padding(3, 0, 3, 0);
             label.Dock = DockStyle.Fill;
             label.TextAlign = ContentAlignment.MiddleLeft;
+            label.AutoEllipsis = true;
             seats.Controls.Add(label, col, row);
         }
         Cell(Theme.FieldLabel("Người chơi"), 0, 0);
@@ -69,12 +112,35 @@ public sealed class FormRoom : Form
         Cell(_ready, 2, 2);
 
         _status.TextAlign = ContentAlignment.MiddleLeft;
-        _status.SetBounds(24, 311, 752, 52);
-        _action.SetBounds(582, 390, 194, 44);
-        _leave.SetBounds(24, 390, 146, 44);
-        _kick.SetBounds(346, 390, 210, 44);
+        _status.Size = Size.Empty;
+        _status.Dock = DockStyle.Fill;
+        var actions = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 4,
+            RowCount = 1,
+            Size = Size.Empty,
+            Margin = Padding.Empty
+        };
+        foreach (var width in new[] { 22f, 19f, 30f, 29f })
+            actions.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, width));
+        foreach (var button in new[] { _leave, _kick, _action })
+        {
+            button.Dock = DockStyle.Fill;
+            button.Size = Size.Empty;
+            button.Margin = new Padding(0, 4, 8, 4);
+        }
         _kick.Visible = host;
-        Controls.AddRange([title, code, copy, _lock, seats, _status, _leave, _kick, _action]);
+        actions.Controls.Add(_leave, 0, 0);
+        actions.Controls.Add(_kick, 2, 0);
+        actions.Controls.Add(_action, 3, 0);
+
+        layout.Controls.Add(title, 0, 0);
+        layout.Controls.Add(roomHeader, 0, 1);
+        layout.Controls.Add(seats, 0, 2);
+        layout.Controls.Add(_status, 0, 3);
+        layout.Controls.Add(actions, 0, 4);
+        Controls.Add(layout);
         _kick.Click += async (_, _) => await RunAsync(async () =>
         {
             if (_room.Guest is not string guest) return;

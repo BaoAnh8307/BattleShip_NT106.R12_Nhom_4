@@ -28,14 +28,37 @@ internal static class Theme
         form.Font = new Font("Segoe UI", 10f);
     }
 
+    /// <summary>Giữ toàn bộ nội dung có thể truy cập khi màn hình nhỏ hoặc DPI cao.</summary>
+    public static void FitToWorkingArea(Form form)
+    {
+        form.AutoScroll = true;
+        form.Shown += (_, _) =>
+        {
+            var area = Screen.FromControl(form).WorkingArea;
+            var requiredSize = form.ClientSize;
+            if (form.Width <= area.Width && form.Height <= area.Height)
+                return;
+
+            form.AutoScrollMinSize = requiredSize;
+            foreach (Control control in form.Controls)
+            {
+                if (control.Dock == DockStyle.Fill)
+                    control.MinimumSize = requiredSize;
+            }
+            form.Size = new Size(Math.Min(form.Width, area.Width), Math.Min(form.Height, area.Height));
+            form.Location = new Point(
+                area.Left + Math.Max(0, (area.Width - form.Width) / 2),
+                area.Top + Math.Max(0, (area.Height - form.Height) / 2));
+        };
+    }
+
     /// <summary>Cột dọc chứa các control, xếp từ trên xuống.</summary>
     public static FlowLayoutPanel Column() => new()
     {
         Dock = DockStyle.Fill,
         FlowDirection = FlowDirection.TopDown,
         WrapContents = false,
-        AutoScroll = true,
-        Padding = new Padding(40, 24, 40, 16),
+        Padding = new Padding(40, 28, 40, 16),
         BackColor = Background,
     };
 
@@ -44,21 +67,21 @@ internal static class Theme
         Text = text,
         Font = new Font("Segoe UI", size, FontStyle.Bold),
         ForeColor = Accent,
-        AutoSize = true,
-        MinimumSize = new Size(ContentWidth, 52),
-        MaximumSize = new Size(ContentWidth, 0),
+        AutoSize = false,
+        Width = ContentWidth,
+        Height = 56,
         TextAlign = ContentAlignment.MiddleCenter,
-        Margin = new Padding(0, 0, 0, 12),
+        Margin = new Padding(0, 0, 0, 14),
     };
 
     public static Label FieldLabel(string text) => new()
     {
         Text = text,
         ForeColor = Muted,
-        AutoSize = true,
-        MinimumSize = new Size(ContentWidth, 24),
-        MaximumSize = new Size(ContentWidth, 0),
-        Margin = new Padding(0, 0, 0, 4),
+        AutoSize = false,
+        Width = ContentWidth,
+        Height = 22,
+        Margin = new Padding(0, 0, 0, 2),
     };
 
     public static TextBox Input(bool password = false) => new()
@@ -94,9 +117,9 @@ internal static class Theme
     public static LinkLabel Link(string text) => new()
     {
         Text = text,
-        AutoSize = true,
-        MinimumSize = new Size(ContentWidth, 28),
-        MaximumSize = new Size(ContentWidth, 0),
+        AutoSize = false,
+        Width = ContentWidth,
+        Height = 26,
         TextAlign = ContentAlignment.MiddleCenter,
         LinkColor = Accent,
         ActiveLinkColor = AccentHover,
@@ -105,12 +128,12 @@ internal static class Theme
 
     public static Label Status() => new()
     {
-        AutoSize = true,
-        MinimumSize = new Size(ContentWidth, 40),
-        MaximumSize = new Size(ContentWidth, 0),
+        AutoSize = false,
+        Width = ContentWidth,
+        Height = 44,
         TextAlign = ContentAlignment.MiddleCenter,
         ForeColor = Muted,
-        Margin = new Padding(0, 4, 0, 0),
+        Margin = new Padding(0),
     };
 
     public static void ShowError(Label status, string message)
