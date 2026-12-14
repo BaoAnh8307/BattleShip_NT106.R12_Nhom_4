@@ -24,7 +24,7 @@ ITERATIONS = 200_000  # so vong PBKDF2
 
 
 class DbError(Exception):
-    """e.code la USERNAME_TAKEN hoac AUTH_FAILED."""
+    """e.code la USERNAME_TAKEN, EMAIL_TAKEN, EMAIL_NOT_FOUND hoac AUTH_FAILED."""
 
     def __init__(self, code):
         super().__init__(code)
@@ -49,24 +49,73 @@ def _iso(dt):
 
 # ---------- tai khoan ----------
 
-def register(username, password):
-    """Tao tai khoan, tra ve user_id. Trung ten -> DbError('USERNAME_TAKEN').
-    Viec kiem tra do dai/ky tu (INVALID_USERNAME, WEAK_PASSWORD) la cua server, o day khong kiem tra lai."""
+def _normalize_email(email):
+    if email is None:
+        return None
+    cleaned = email.strip().lower()
+    return cleaned or None
+
+
+def register(username, password, email=None):
+    """Tao tai khoan, tra ve user_id. Trung ten -> DbError('USERNAME_TAKEN'), trung email -> DbError('EMAIL_TAKEN').
+    Viec kiem tra do dai/ky tu (INVALID_USERNAME, WEAK_PASSWORD, INVALID_EMAIL) la cua server, o day khong kiem tra lai."""
+    normalized_email = _normalize_email(email)
     salt = os.urandom(16)
     pw_hash = _hash(password, salt)
     with closing(_connect()) as conn:
         cur = conn.cursor()
         try:
             cur.execute(
-                "INSERT INTO Users (username, password_hash, salt) "
-                "OUTPUT INSERTED.user_id VALUES (?, ?, ?)",
-                username, pw_hash, salt,
+                "INSERT INTO Users (username, email, password_hash, salt) "
+                "OUTPUT INSERTED.user_id VALUES (?, ?, ?, ?)",
+                username, normalized_email, pw_hash, salt,
             )
             user_id = cur.fetchone()[0]
         except pyodbc.IntegrityError:
+            if normalized_email is not None:
+                existing_email = cur.execute(
+                    "SELECT 1 FROM Users WHERE email = ?",
+                    normalized_email,
+                ).fetchone()
+                if existing_email is not None:
+                    raise DbError("EMAIL_TAKEN")
             raise DbError("USERNAME_TAKEN")
         conn.commit()
     return user_id
+
+
+def get_user_by_email(email):
+    """Tim tai khoan theo email. Khong thay -> None."""
+    normalized_email = _normalize_email(email)
+    if normalized_email is None:
+        return None
+    with closing(_connect()) as conn:
+        row = conn.cursor().execute(
+            "SELECT user_id, username, email FROM Users WHERE email = ?",
+            normalized_email,
+        ).fetchone()
+    if row is None:
+        return None
+    return {"user_id": row.user_id, "username": row.username, "email": row.email}
+
+
+def reset_password_by_email(email, new_password):
+    """Cap nhat mat khau moi (salt + PBKDF2 moi) theo email. Khong thay -> DbError('EMAIL_NOT_FOUND')."""
+    normalized_email = _normalize_email(email)
+    if normalized_email is None:
+        raise DbError("EMAIL_NOT_FOUND")
+    salt = os.urandom(16)
+    pw_hash = _hash(new_password, salt)
+    with closing(_connect()) as conn:
+        cur = conn.cursor()
+        cur.execute(
+            "UPDATE Users SET password_hash = ?, salt = ? WHERE email = ?",
+            pw_hash, salt, normalized_email,
+        )
+        if cur.rowcount == 0:
+            raise DbError("EMAIL_NOT_FOUND")
+        conn.commit()
+    return True
 
 
 def login(username, password):

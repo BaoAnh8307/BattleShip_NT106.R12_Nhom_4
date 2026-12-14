@@ -15,6 +15,7 @@ public class FormLogin : Form
     private readonly TextBox _password = Theme.Input(password: true);
     private readonly Button _loginButton = Theme.PrimaryButton("Đăng nhập");
     private readonly LinkLabel _registerLink = Theme.Link("Chưa có tài khoản? Đăng ký");
+    private readonly LinkLabel _forgotPasswordLink = Theme.Link("Quên mật khẩu?");
     private readonly Label _status = Theme.Status();
     private readonly CancellationTokenSource _lifetime = new();
     private readonly ComboBox _servers = new() { Width = Theme.ContentWidth };
@@ -28,7 +29,7 @@ public class FormLogin : Form
     public FormLogin()
     {
         Text = "BattleShip - Đăng nhập";
-        Theme.ApplyForm(this, 460, DiscoveryEnabled ? 625 : 440);
+        Theme.ApplyForm(this, 460, DiscoveryEnabled ? 660 : 475);
 
         var column = Theme.Column();
         column.Controls.Add(Theme.Heading("BATTLESHIP"));
@@ -38,6 +39,7 @@ public class FormLogin : Form
         column.Controls.Add(_password);
         column.Controls.Add(_loginButton);
         column.Controls.Add(_registerLink);
+        column.Controls.Add(_forgotPasswordLink);
         column.Controls.Add(_status);
         if (DiscoveryEnabled)
         {
@@ -54,6 +56,7 @@ public class FormLogin : Form
         AcceptButton = _loginButton; // Enter = Đăng nhập
         _loginButton.Click += async (_, _) => await LoginAsync();
         _registerLink.LinkClicked += (_, _) => OpenRegister();
+        _forgotPasswordLink.LinkClicked += (_, _) => OpenForgotPassword();
     }
 
     protected override async void OnShown(EventArgs e)
@@ -191,6 +194,20 @@ public class FormLogin : Form
             _password.Clear();
             _password.Focus();
             Theme.ShowInfo(_status, "Đăng ký thành công. Hãy đăng nhập.");
+        }
+    }
+
+    private void OpenForgotPassword()
+    {
+        if (_busy)
+            return;
+
+        using var forgot = new FormForgotPassword();
+        if (forgot.ShowDialog(this) == DialogResult.OK)
+        {
+            _password.Clear();
+            _password.Focus();
+            Theme.ShowInfo(_status, "Đặt lại mật khẩu thành công. Hãy đăng nhập với mật khẩu mới.");
         }
     }
 

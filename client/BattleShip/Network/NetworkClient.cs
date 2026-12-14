@@ -15,6 +15,8 @@ public sealed class NetworkClient : INetworkClient
     private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan PingInterval = TimeSpan.FromSeconds(10);
     private static readonly Regex UsernameRule = new("^[A-Za-z0-9_]{3,20}$", RegexOptions.Compiled);
+    private static readonly Regex EmailRule = new(@"^[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}$", RegexOptions.Compiled);
+    private static readonly Regex OtpRule = new("^[0-9]{6}$", RegexOptions.Compiled);
 
     private readonly object _stateLock = new();
     private readonly UiDispatcher _ui;
@@ -131,15 +133,51 @@ public sealed class NetworkClient : INetworkClient
         _heartbeatTask = null;
     }
 
-    public async Task RegisterAsync(string username, string password)
+    public async Task RegisterAsync(string username, string password, string? email = null)
     {
         EnsureState(SessionState.Connected);
         ValidateCredentials(username, password);
+        if (email is not null)
+        {
+            string cleanedEmail = NormalizeAndValidateEmail(email);
+            await SendRequestAsync(
+                "REGISTER",
+                new { username, password, email = cleanedEmail, version = ProtocolVersion },
+                "ACK").ConfigureAwait(false);
+            return;
+        }
+
         await SendRequestAsync(
             "REGISTER",
             new { username, password, version = ProtocolVersion },
             "ACK").ConfigureAwait(false);
         // Theo giao thức, đăng ký xong vẫn ở CONNECTED; phải đăng nhập riêng.
+    }
+
+    public async Task ForgotPasswordAsync(string email)
+    {
+        EnsureState(SessionState.Connected);
+        string cleanedEmail = NormalizeAndValidateEmail(email);
+        await SendRequestAsync(
+            "FORGOT_PASSWORD",
+            new { email = cleanedEmail, version = ProtocolVersion },
+            "ACK").ConfigureAwait(false);
+    }
+
+    public async Task ResetPasswordAsync(string email, string otp, string newPassword)
+    {
+        EnsureState(SessionState.Connected);
+        string cleanedEmail = NormalizeAndValidateEmail(email);
+        string cleanedOtp = otp?.Trim() ?? string.Empty;
+        if (!OtpRule.IsMatch(cleanedOtp))
+            throw new ArgumentException("Mã OTP phải gồm đúng 6 chữ số.");
+        if (newPassword is null || newPassword.Length is < 6 or > 64)
+            throw new ArgumentException("Mật khẩu mới phải từ 6 đến 64 ký tự.");
+
+        await SendRequestAsync(
+            "RESET_PASSWORD",
+            new { email = cleanedEmail, otp = cleanedOtp, new_password = newPassword, version = ProtocolVersion },
+            "ACK").ConfigureAwait(false);
     }
 
     public async Task<LoginInfo> LoginAsync(string username, string password)
@@ -581,6 +619,14 @@ public sealed class NetworkClient : INetworkClient
             throw new ArgumentException("Tên đăng nhập phải gồm 3–20 ký tự A-Z, a-z, 0-9 hoặc _.");
         if (password is null || password.Length is < 6 or > 64)
             throw new ArgumentException("Mật khẩu phải từ 6 đến 64 ký tự.");
+    }
+
+    private static string NormalizeAndValidateEmail(string email)
+    {
+        string cleaned = email?.Trim().ToLowerInvariant() ?? string.Empty;
+        if (cleaned.Length == 0 || cleaned.Length > 255 || !EmailRule.IsMatch(cleaned))
+            throw new ArgumentException("Định dạng email không hợp lệ.");
+        return cleaned;
     }
 
     private void EnsureConnected()

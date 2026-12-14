@@ -9,10 +9,14 @@ GO
 CREATE TABLE Users (
     user_id       INT IDENTITY(1,1) PRIMARY KEY,
     username      NVARCHAR(20)  NOT NULL UNIQUE,  -- collation mac dinh khong phan biet hoa/thuong
+    email         NVARCHAR(255) NULL,
     password_hash VARBINARY(32) NOT NULL,
     salt          VARBINARY(16) NOT NULL,
     created_at    DATETIME2     NOT NULL DEFAULT SYSUTCDATETIME()
 );
+
+-- Moi tai khoan co email rieng (bo qua NULL de tuong thich du lieu cu)
+CREATE UNIQUE INDEX UX_Users_Email ON Users(email) WHERE email IS NOT NULL;
 
 CREATE TABLE Matches (
     match_id    INT IDENTITY(1,1) PRIMARY KEY,

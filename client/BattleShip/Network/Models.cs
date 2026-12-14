@@ -88,6 +88,13 @@ public static class ErrorCodes
     public const string UsernameTaken = "USERNAME_TAKEN";
     public const string InvalidUsername = "INVALID_USERNAME";
     public const string WeakPassword = "WEAK_PASSWORD";
+    public const string EmailTaken = "EMAIL_TAKEN";
+    public const string InvalidEmail = "INVALID_EMAIL";
+    public const string EmailNotFound = "EMAIL_NOT_FOUND";
+    public const string InvalidOtp = "INVALID_OTP";
+    public const string OtpExpired = "OTP_EXPIRED";
+    public const string OtpLocked = "OTP_LOCKED";
+    public const string OtpCooldown = "OTP_COOLDOWN";
     public const string InvalidShips = "INVALID_SHIPS";
     public const string NotPlaced = "NOT_PLACED";
     public const string NotYourTurn = "NOT_YOUR_TURN";

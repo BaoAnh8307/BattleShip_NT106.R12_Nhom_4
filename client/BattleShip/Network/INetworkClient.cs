@@ -60,7 +60,13 @@ public interface INetworkClient : IAsyncDisposable
     Task DisconnectAsync();
 
     /// <summary>REGISTER. Thành công thì vẫn ở CONNECTED, cần gọi LoginAsync riêng.</summary>
-    Task RegisterAsync(string username, string password);
+    Task RegisterAsync(string username, string password, string? email = null);
+
+    /// <summary>FORGOT_PASSWORD. Gửi mã OTP đặt lại mật khẩu tới email đã đăng ký.</summary>
+    Task ForgotPasswordAsync(string email);
+
+    /// <summary>RESET_PASSWORD. Xác thực mã OTP và cập nhật mật khẩu mới.</summary>
+    Task ResetPasswordAsync(string email, string otp, string newPassword);
 
     /// <summary>LOGIN. Thành công thì sang AUTHED.</summary>
     Task<LoginInfo> LoginAsync(string username, string password);

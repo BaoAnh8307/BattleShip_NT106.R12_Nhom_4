@@ -117,7 +117,14 @@ class BattleShipTCPServer(socketserver.ThreadingMixIn, socketserver.TCPServer):
 
 
 def main() -> None:
-    from database import database as db
+    import os
+    from .otp_service import _read_dotenv
+
+    use_sqlite = os.getenv("BATTLESHIP_USE_SQLITE") or _read_dotenv().get("BATTLESHIP_USE_SQLITE", "")
+    if use_sqlite.strip() == "1":
+        from . import sqlite_db as db
+    else:
+        from database import database as db
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     config = Config.from_env()
